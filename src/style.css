@@ -47,7 +47,7 @@ button.plain { border: 0; background: none; padding: 0; text-decoration: underli
 .hero .wrap { display: grid; gap: 24px; align-items: center; }
 .hero h1 { font-size: clamp(46px, 11vw, 76px); }
 .hero p { font-size: 20px; line-height: 1.35; margin: 8px 0 20px; }
-.home main { max-width: 760px; padding-top: 18px; }
+.home main, .quick-nav { max-width: 760px; }
 .module { border-bottom: 2px solid var(--line); }
 .module summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 14px; align-items: center; padding: 16px 4px; }
 .module summary::-webkit-details-marker { display: none; }
@@ -230,9 +230,24 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .bar-gloss:hover { background: #fff; border-color: var(--ink); }
 
 /* Home quick-nav & Pocket Gadget progress */
-.quick-nav { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; padding-bottom: 4px; justify-content: center; }
-.qnav-btn { min-height: 38px; padding: 6px 14px; font-size: 15px; border-radius: 999px; background: #f6f4fc; border-color: var(--line); }
-.qnav-btn:hover { background: #fff3b8; border-color: var(--ink); }
+.quick-nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding-block: 18px 12px; }
+.quick-nav button { justify-content: flex-start; font-size: 15px; font-weight: 900; padding: 8px 12px; gap: 10px; box-shadow: 0 2px var(--line); }
+.quick-nav .tool-art { width: 34px; height: 34px; flex: none; }
+.quick-nav .hardware-link { grid-column: 1 / -1; background: #fff4cb; border-color: #f5d477; box-shadow: 0 2px #f5d477; }
+.quick-nav .icon { margin-left: auto; width: 20px; }
+.quick-nav button:is(:hover, :focus-visible) { border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+.quick-nav button:active { transform: translateY(2px); box-shadow: none; }
+@media (max-width: 374px) {
+  .quick-nav button { padding: 8px 6px; gap: 6px; font-size: 14px; }
+  .quick-nav .tool-art { width: 28px; height: 28px; }
+}
+@media (min-width: 700px) {
+  .quick-nav { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); padding-block: 22px 16px; }
+  .quick-nav button { flex-direction: column; justify-content: center; padding: 10px 2px; gap: 5px; }
+  .quick-nav .tool-art { width: 40px; height: 40px; }
+  .quick-nav .hardware-link { grid-column: auto; }
+  .quick-nav .icon { display: none; }
+}
 .gadget-prog { margin: 8px 0 16px; background: var(--mint); border: 2px solid #b4e3cf; border-radius: 22px; padding: 14px 10px 12px; }
 .gp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
 .gp-head > div { flex: 1; }

@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
 import { board, part, wires, withParts } from "../engine/board";
 import { solve } from "../engine/engine";
-import { SHOW_HARDWARE } from "../flags";
 import { later, lessons, modules } from "../lessons";
 import * as store from "../store";
 import { useSaved } from "./bits";
+import { QuickNav } from "./QuickNav";
 import { GadgetProgress } from "./GadgetProgress";
 import { BoardView } from "./BoardView";
 
@@ -42,13 +42,7 @@ export function Home({ go }: { go(id: string): void }) {
         </div>
         <BoardView board={b} sol={solve(b)} symbols={saved.symbols} label="A battery, a switch and two lamps. Tap the switch." onToggle={(_, c) => setOn(c)} />
       </div></header>
-      <nav class="quick-nav wrap" aria-label="Tools and reference">
-        <button type="button" class="qnav-btn" onClick={() => go("workbench")}>Workbench</button>
-        <button type="button" class="qnav-btn" onClick={() => go("tools")}>Calculators &amp; bring-up</button>
-        <button type="button" class="qnav-btn" onClick={() => go("drills")}>Practice drills</button>
-        <button type="button" class="qnav-btn" onClick={() => go("glossary")}>Glossary &amp; formulas</button>
-        {SHOW_HARDWARE && <button type="button" class="qnav-btn" onClick={() => go("hardware")}>Build it for real</button>}
-      </nav>
+      <QuickNav go={go} />
       <main class="wrap">
         <GadgetProgress done={saved.done} onOpen={go} />
         {modules.map(m => {
