@@ -1,6 +1,10 @@
 # PCB 101
 
+[![Test](https://github.com/v3nom/pcb-101/actions/workflows/test.yml/badge.svg)](https://github.com/v3nom/pcb-101/actions/workflows/test.yml)
+
 Learn electronics by building circuits, from Ohm's law to your own ESP32 board. It's an interactive course that runs in the browser: 37 short lessons in 8 modules, 11 to 16 minutes each.
+
+**[Try it in your browser →](https://v3nom.github.io/pcb-101/)**
 
 ## The projects
 
@@ -124,6 +128,8 @@ Not built yet. Each one would cover parts of the book this course leaves out.
 
 ## Run it
 
+Requires Node.js 22+.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173, also reachable from your phone
@@ -145,6 +151,10 @@ Progress is kept in the browser's local storage.
 | `src/ui/` | Touch board, drawings and screens |
 | `vendor/circuitjs/` | Unmodified CircuitJS1 engine sources, pinned to one commit |
 | `tests/` | Each start must fail its checks, each solution must pass, and technical words must be explained at first use |
+
+## Contributing
+
+Bug reports, lesson corrections, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Limits
 
