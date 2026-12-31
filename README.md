@@ -1,8 +1,11 @@
 # PCB 101
 
-Learn electronics by building circuits, from Ohm's law to your own ESP32 board.
+Learn electronics by building circuits, from Ohm's law to your own ESP32 board. It's an interactive course that runs in the browser: 37 short lessons in 8 modules, 11 to 16 minutes each.
 
-The course builds towards one project: a battery-powered pocket gadget with an ESP32-S3, USB-C charging, a screen, a motion sensor, a microphone, a knob and a buzzer. Every lesson teaches something that board needs.
+## The projects
+
+- **Pocket gadget** (modules 1 to 7): a battery-powered ESP32-S3 device with USB-C charging, a screen, a motion sensor, a microphone, a knob and a buzzer. You start with a single lamp and end with a routed two-layer board. Every lesson teaches something that board needs.
+- **RC car** (module 8): how motors, motor drivers, steering, servos and a two-cell battery pack work, from the cells to the wheels.
 
 ## The book
 
@@ -18,22 +21,106 @@ This is an independent project, not connected with the authors or the publisher.
 4. **Debug** a broken one.
 5. **Recap**, with book sections to read next.
 
-There are four kinds of exercise: circuits on a touch board, wiring chips by net names, tuning settings, and placing and routing a PCB.
+There are four kinds of exercise:
+
+- **Circuits:** put parts on a touch board and watch the current flow.
+- **Chip wiring:** join pins by giving them the same name, like net labels in KiCad.
+- **Tuning:** set values until every requirement is met.
+- **PCB layout:** place parts and route tracks on two layers, with vias and a ground plane.
 
 ## The course
 
-| | Module | Book chapters |
-|---|---|---|
-| 1 | Voltage, current and resistance | 2, 3 |
-| 2 | Dividers, pull-ups and schematics | 2, 3, 7, 13 |
-| 3 | Capacitors, LEDs and transistors | 2, 3, 4, 5, 10, 16 |
-| 4 | Power: USB-C, battery and 3.3 V | 2, 3, 4, 11 |
-| 5 | Digital signals and the ESP32 | 12, 13, 15, 16 |
-| 6 | Drawing your own schematic | 4, 6, 7, 11, 17 |
-| 7 | The circuit board | 2, 7, 11, 17 |
-| 8 | Side project: how an RC car works | 3, 11, 15 |
+Each lesson is listed with what you make in it.
 
-Ideas for later courses: a synth toy, a light that reacts, a reaction game without a microcontroller, a battery charging station, a radio control mainboard, and an arcade on an FPGA.
+### 1. Voltage, current and resistance
+
+Book chapters: 2, 3
+
+- **Current needs a loop:** switch a lamp
+- **Voltage is a difference:** stack cells
+- **Ohm's law:** set a current
+- **Series and parallel:** make a value you don't have
+- **Power and heat:** share the heat between resistors
+
+### 2. Dividers, pull-ups and schematics
+
+Book chapters: 2, 3, 7, 13
+
+- **The voltage divider:** a battery gauge
+- **Knobs and loading:** hook up a knob
+- **Pull-ups and buttons:** a button that reads reliably
+- **Reading a schematic:** build from a drawing
+
+### 3. Capacitors, LEDs and transistors
+
+Book chapters: 2, 3, 4, 5, 10, 16
+
+- **A capacitor stores charge:** ride through a power gap
+- **Making things wait:** an RC delay
+- **Diodes and LEDs:** a status light
+- **A transistor is a switch:** a lamp driver
+- **MOSFETs, buzzers and kickback:** a buzzer driver
+
+### 4. Power: USB-C, battery and 3.3 V
+
+Book chapters: 2, 3, 4, 11
+
+- **Getting 5 V from USB-C:** wire the socket
+- **A steady 3.3 V:** a regulator with its capacitors
+- **Lithium cells and charging:** a charger block
+- **USB or battery?** automatic switch-over
+- **How long will it last?** a week of battery life
+
+### 5. Digital signals and the ESP32
+
+Book chapters: 12, 13, 15, 16
+
+- **Dimming with a switch:** smooth out PWM
+- **Two wires for many chips:** an I²C motion sensor
+- **Fast lanes: SPI and I²S:** an SPI screen
+- **What an ESP32 needs to start:** the minimum circuit
+- **Choosing pins:** a pin plan
+
+### 6. Drawing your own schematic
+
+Book chapters: 4, 6, 7, 11, 17
+
+- **Reading a datasheet:** wire a chip from its datasheet
+- **Knob, button, light and buzzer:** four blocks on one page
+- **Putting it all together:** connect all the blocks
+
+### 7. The circuit board
+
+Book chapters: 2, 7, 11, 17
+
+- **From drawing to copper:** your first tracks
+- **Placing the parts:** find a home for everything
+- **Two layers and vias:** untangle three lines
+- **Ground, power and the antenna:** power the ESP32
+- **Checks, ordering and first power-up:** set the design rules
+
+### 8. Side project: how an RC car works
+
+Book chapters: 3, 11, 15
+
+- **What a motor really does:** pick a gearbox
+- **Forwards and backwards:** an H-bridge
+- **Speed and steering with two motors:** drive a curve
+- **Steering with a servo:** trim and limit the angle
+- **Powering the car:** wire everything from the cells up
+
+## Ideas for later courses
+
+Not built yet. Each one would cover parts of the book this course leaves out.
+
+| Project | What it would teach |
+|---|---|
+| Synth toy | Op-amps, filters, oscillators and sound |
+| Light that reacts | Light sensors, LED drivers, infrared |
+| Reaction game without a microcontroller | Logic gates, counters, the 555 timer |
+| Battery charging station | Precise measuring, current control, heat |
+| Radio control mainboard | Clean analog signals and a dense PCB |
+| Arcade on an FPGA | Programmable logic |
 
 ## Run it
 
