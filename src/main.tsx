@@ -10,6 +10,7 @@ import "@fontsource/dm-mono/latin-500.css";
 import "./style.css";
 import { SHOW_HARDWARE } from "./flags";
 import { lessons } from "./lessons";
+import { ToolNav } from "./ui/QuickNav";
 import { Home } from "./ui/Home";
 import { LessonView } from "./ui/LessonView";
 import { GlossaryView } from "./ui/GlossaryView";
@@ -53,11 +54,13 @@ function App() {
     else setMeta(DEFAULT_TITLE, DEFAULT_DESC);
   }, [route, wbMatch, toolsMatch, found]);
 
-  if (wbMatch) return <WorkbenchView key={visit} initial={route.startsWith("workbench/") ? route.slice(10) : undefined} onBack={() => go(null)} />;
-  if (toolsMatch) return <ToolsView key={route} start={route.slice(6)} onBack={() => go(null)} />;
-  if (route === "drills") return <DrillsView onBack={() => go(null)} />;
-  if (route === "glossary") return <GlossaryView onBack={() => go(null)} onOpenLesson={id => go(id)} />;
-  if (SHOW_HARDWARE && route === "hardware") return <HardwareView onBack={() => go(null)} onOpenTools={() => go("tools/bringup")} />;
+  let tool;
+  if (wbMatch) tool = <WorkbenchView key={visit} initial={route.startsWith("workbench/") ? route.slice(10) : undefined} />;
+  else if (toolsMatch) tool = <ToolsView key={route} start={route.slice(6)} />;
+  else if (route === "drills") tool = <DrillsView />;
+  else if (route === "glossary") tool = <GlossaryView onOpenLesson={go} />;
+  else if (SHOW_HARDWARE && route === "hardware") tool = <HardwareView onOpenTools={() => go("tools/bringup")} />;
+  if (tool) return <><ToolNav route={route} />{tool}</>;
   return found ? <LessonView key={route} lesson={found.lesson} tone={found.module.tone} go={go} /> : <Home go={go} />;
 }
 const root = document.getElementById("app")!;

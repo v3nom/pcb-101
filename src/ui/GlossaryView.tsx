@@ -2,14 +2,12 @@ import { useState } from "preact/hooks";
 import { filterFormulas, filterTerms } from "../glossary";
 
 interface Props {
-  /** Present when shown as a full page. */
-  onBack?: () => void;
   /** Present when shown as an in-lesson drawer overlay. */
   onClose?: () => void;
   onOpenLesson: (id: string) => void;
 }
 
-export function GlossaryView({ onBack, onClose, onOpenLesson }: Props) {
+export function GlossaryView({ onClose, onOpenLesson }: Props) {
   const [tab, setTab] = useState<"terms" | "formulas">("terms");
   const [q, setQ] = useState("");
   const terms = filterTerms(q);
@@ -18,7 +16,6 @@ export function GlossaryView({ onBack, onClose, onOpenLesson }: Props) {
   const inner = (
     <div class="glossary-body">
       <div class="tool-head">
-        {onBack && <button class="ghost" onClick={onBack}>← Course map</button>}
         <h1 class="tool-title">Glossary &amp; formulas</h1>
         {onClose && <button class="ghost" onClick={onClose} aria-label="Close glossary">✕ Close</button>}
       </div>

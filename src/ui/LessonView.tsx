@@ -79,11 +79,11 @@ export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string;
           <ul class="book">{lesson.book.map(b => <li key={b.section}><b>{b.section}</b> {b.title}</li>)}</ul>
         </>}
       </main>
-      <footer class="next"><div class="wrap">
+      <footer class="next wrap">
         {step < 4 ? <button type="button" class={ready ? "main" : "main quiet"} onClick={() => open(step + 1)}>{ready ? ["Test yourself", "Build it", "Find the fault", "Finish"][step] : "Skip for now"}</button>
           : next ? <button type="button" class="main" onClick={() => go(next.id)}>Next: {next.title}</button>
           : <button type="button" class="main" onClick={() => go(null)}>Back to the map</button>}
-      </div></footer>
+      </footer>
       {showGloss && <GlossaryView onClose={() => setShowGloss(false)} onOpenLesson={id => go(id)} />}
     </div>
   );

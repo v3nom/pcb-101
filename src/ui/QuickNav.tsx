@@ -1,9 +1,10 @@
+import type { ComponentChildren } from "preact";
 import { SHOW_HARDWARE } from "../flags";
 import { Icon } from "./bits";
 
 const shortcuts = [
   {
-    route: "workbench", label: "Workbench",
+    route: "workbench", label: "Workbench", short: "Bench",
     art: <>
       <path d="M8 29v4m23-4v4" stroke-width="4" />
       <rect x="2" y="6" width="36" height="24" rx="5" fill="var(--sky)" />
@@ -14,7 +15,7 @@ const shortcuts = [
     </>,
   },
   {
-    route: "tools", label: "Calculators", title: "Calculators & bring-up",
+    route: "tools", label: "Calculators", short: "Calc", title: "Calculators & bring-up",
     art: <g transform="rotate(8 20 20)">
       <rect x="7" y="3" width="26" height="34" rx="5" fill="var(--yellow)" />
       <rect x="11" y="7" width="18" height="9" rx="2" fill="white" />
@@ -43,7 +44,7 @@ const shortcuts = [
     </g>,
   },
   {
-    route: "hardware", label: "Build it for real",
+    route: "hardware", label: "Build it for real", short: "Build",
     art: <g transform="rotate(8 20 20)">
       <rect x="3" y="6" width="34" height="28" rx="4" fill="#64dbb2" />
       <path d="M3 19h9m11 1h7l3-3h4M16 7v7m4-7v7m-4 12v7m4-7v7" />
@@ -55,18 +56,56 @@ const shortcuts = [
   },
 ].filter(({ route }) => route !== "hardware" || SHOW_HARDWARE);
 
+function ToolArt({ art }: { art: ComponentChildren }) {
+  return (
+    <svg class="tool-art" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor"
+      stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{art}</svg>
+  );
+}
+
 export function QuickNav({ go }: { go(id: string): void }) {
   return (
     <nav class="quick-nav wrap" aria-label="Tools and reference">
       {shortcuts.map(({ route, label, title, art }) => (
         <button key={route} type="button" class={route === "hardware" ? "hardware-link" : undefined}
           onClick={() => go(route)} title={title} aria-label={title}>
-          <svg class="tool-art" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor"
-            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{art}</svg>
+          <ToolArt art={art} />
           {label}
           {route === "hardware" && <Icon d="M4 12h16m-7-7 7 7-7 7" />}
         </button>
       ))}
+    </nav>
+  );
+}
+
+const destinations = [
+  {
+    route: "map", label: "Course map", short: "Map",
+    art: <>
+      <path d="M3 14l11-4 12 4 11-4v23l-11 4-12-4-11 4z" fill="#dcf5ea" />
+      <path d="M14 10v23l12 4V14z" fill="#64dbb2" />
+      <path d="M8 28l3-3m8 4h3m8-3 3-3" stroke-width="2" />
+      <path d="M20 24S11 16 11 11a9 9 0 1 1 18 0c0 5-9 13-9 13z" fill="#ff8274" />
+      <circle cx="20" cy="11" r="3" fill="white" />
+    </>,
+  },
+  ...shortcuts,
+];
+
+export function ToolNav({ route }: { route: string }) {
+  const section = route.split("/")[0];
+  return (
+    <nav class="tool-nav no-print" aria-label="Course map and tools">
+      <div>
+        {destinations.map(({ route: id, label, short, art }) => (
+          <a key={id} href={`#${id === section ? route : id}`} aria-current={id === section ? "page" : undefined}
+            aria-label={label} title={label}>
+            <ToolArt art={art} />
+            <span class="nav-label">{label}</span>
+            <span class="nav-short">{short ?? label}</span>
+          </a>
+        ))}
+      </div>
     </nav>
   );
 }

@@ -132,11 +132,10 @@ const PIN_GROUPS = [
   { name: "User Controls", signals: controls },
 ];
 
-export function HardwareView({ onBack, onOpenTools }: { onBack(): void; onOpenTools(): void }) {
+export function HardwareView({ onOpenTools }: { onOpenTools(): void }) {
   return (
     <main class="tool-page">
       <div class="tool-head">
-        <button class="ghost" onClick={onBack}>← Course map</button>
         <h1 class="tool-title">Build it for real</h1>
       </div>
       <p class="tool-sub">Ready to move from browser simulations to KiCad and a real board? Here is the complete Pocket Gadget reference pinout, starter schematic file, and bill of materials.</p>

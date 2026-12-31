@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import * as fmt from "./format";
 import { COLOR_HEX, COLOR_NAMES } from "./ToolsView";
+import { ToolPicker } from "./ToolPicker";
 
 export type DrillCategory = "all" | "ohm" | "bands" | "divider" | "led" | "rc" | "power";
 
@@ -150,7 +151,7 @@ const CATS: { id: DrillCategory; label: string }[] = [
   { id: "power", label: "LDO heat" },
 ];
 
-export function DrillsView({ onBack }: { onBack(): void }) {
+export function DrillsView() {
   const [cat, setCat] = useState<DrillCategory>("all");
   const [q, setQ] = useState<DrillQuestion>(() => makeDrill("all"));
   const [picked, setPicked] = useState<number | null>(null);
@@ -169,11 +170,12 @@ export function DrillsView({ onBack }: { onBack(): void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLSelectElement) return;
       if (picked === null && ["1", "2", "3", "4"].includes(e.key)) {
         const idx = Number(e.key) - 1;
         if (idx < q.options.length) choose(idx);
       } else if (picked !== null && (e.key === "Enter" || e.key === " ")) {
+        if (e.target instanceof Element && e.target.closest("a, button")) return;
         e.preventDefault();
         next();
       }
@@ -185,23 +187,26 @@ export function DrillsView({ onBack }: { onBack(): void }) {
   return (
     <main class="tool-page">
       <div class="tool-head">
-        <button class="ghost" onClick={onBack}>← Course map</button>
-        <h1 class="tool-title">Quick practice drills</h1>
-        <div class="drill-score">
-          <strong>{score}/{total}</strong>
-          {streak >= 2 && <span class="streak">🔥 {streak} streak</span>}
+        <h1 class="tool-title">Practice drills</h1>
+        <div class="drill-score" role="status">
+          <strong>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="var(--yellow)" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <path d="m12 2 3.2 6.5 7.2 1-5.2 5.1 1.2 7.1L12 18.3l-6.4 3.4 1.2-7.1-5.2-5.1 7.2-1z" />
+            </svg>
+            <span>Score</span> {score}/{total}
+          </strong>
+          {streak >= 2 && <span class="streak">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="#ff8274" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <path d="M12 22a8 8 0 0 1-8-8q0-4 4-8l1 5q5-4 3-10 8 6 8 13a8 8 0 0 1-8 8z" />
+              <path d="M12 20q-6-2 1-8 4 7-1 8" fill="var(--yellow)" stroke="none" />
+            </svg>
+            {streak} <span>streak</span>
+          </span>}
         </div>
       </div>
-      <p class="tool-sub">Build fast electronics intuition with randomized 30-second questions and worked explanations.</p>
+      <p class="tool-sub">30-second questions with worked solutions.</p>
 
-      <div class="tool-tabs" role="tablist">
-        {CATS.map(c => (
-          <button key={c.id} role="tab" aria-selected={cat === c.id} class={`chip ${cat === c.id ? "on" : ""}`}
-            onClick={() => { setCat(c.id); next(c.id); }}>
-            {c.label}
-          </button>
-        ))}
-      </div>
+      <ToolPicker label="Topic" options={CATS} value={cat} onPick={id => { setCat(id); next(id); }} />
 
       <section class="calc-card drill-card">
         <p class="drill-q">{q.prompt}</p>

@@ -107,7 +107,7 @@ export function decodeWorkbench(encoded: string): { board: Board; scopePad: Pt }
   }
 }
 
-export function WorkbenchView({ initial, onBack }: { initial?: string; onBack(): void }) {
+export function WorkbenchView({ initial }: { initial?: string }) {
   const saved = useSaved();
   // A link opens its own circuit. Otherwise carry on with the learner's last one.
   const boot = useMemo(() => {
@@ -219,8 +219,7 @@ export function WorkbenchView({ initial, onBack }: { initial?: string; onBack():
   return (
     <main class="tool-page">
       <div class="tool-head">
-        <button class="ghost" onClick={onBack}>← Course map</button>
-        <h1 class="tool-title">Free-build workbench</h1>
+        <h1 class="tool-title">Workbench</h1>
         <button class="btn primary" onClick={share}>{copied ? "Link copied!" : "Copy share link"}</button>
       </div>
 

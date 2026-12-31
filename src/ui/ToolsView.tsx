@@ -2,6 +2,7 @@ import { useMemo, useState } from "preact/hooks";
 import * as fmt from "./format";
 import * as store from "../store";
 import { useSaved } from "./bits";
+import { ToolPicker } from "./ToolPicker";
 
 export const COLOR_NAMES = ["Black", "Brown", "Red", "Orange", "Yellow", "Green", "Blue", "Violet", "Grey", "White"] as const;
 export const COLOR_HEX = ["#1d1a26", "#8a4b2a", "#e2483d", "#f58a1f", "#ffd43b", "#3aa655", "#3d7ff0", "#8a5bd6", "#8b8b96", "#ffffff"] as const;
@@ -106,7 +107,7 @@ const LED_PRESETS = [
   { name: "Blue / White", vf: 3.0 },
 ];
 
-export function ToolsView({ start, onBack }: { start?: string; onBack(): void }) {
+export function ToolsView({ start }: { start?: string }) {
   const saved = useSaved();
   const [tab, setTab] = useState<Tab>(() => toolTab(start));
 
@@ -146,25 +147,18 @@ export function ToolsView({ start, onBack }: { start?: string; onBack(): void })
   return (
     <main class="tool-page">
       <div class="tool-head no-print">
-        <button class="ghost" onClick={onBack}>← Course map</button>
         <h1 class="tool-title">Bench calculators &amp; bring-up</h1>
       </div>
       <p class="tool-sub no-print">Quick calculators for sizing real parts, plus a printable first power-up checklist for your finished board.</p>
 
-      <div class="tool-tabs no-print" role="tablist">
-        {([
-          ["resistor", "Colour bands"],
-          ["led", "LED resistor"],
-          ["divider", "Divider"],
-          ["rc", "RC timing"],
-          ["trace", "PCB trace"],
-          ["bringup", `Bring-up (${checkedCount}/${BRINGUP_STEPS.length})`],
-        ] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} class={`chip ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <ToolPicker<Tab> label="Tool" value={tab} onPick={setTab} options={[
+        { id: "resistor", label: "Colour bands" },
+        { id: "led", label: "LED resistor" },
+        { id: "divider", label: "Divider" },
+        { id: "rc", label: "RC timing" },
+        { id: "trace", label: "PCB trace" },
+        { id: "bringup", label: `Bring-up (${checkedCount}/${BRINGUP_STEPS.length})` },
+      ]} />
 
       {tab === "resistor" && (
         <section class="calc-card">
