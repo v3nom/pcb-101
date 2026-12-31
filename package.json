@@ -1,0 +1,29 @@
+{
+  "name": "pcb-101",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-2.0-or-later",
+  "description": "Learn electronics by building circuits, from Ohm's law to your own ESP32 board",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lz-string": "^1.5.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@fontsource/dm-mono": "^6.0.1",
+    "@fontsource/nunito": "^6.0.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

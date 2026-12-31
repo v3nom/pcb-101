@@ -1,0 +1,47 @@
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { moves, type Board, type Pt } from "../engine/board";
+import { Live, solve, type Meter, type Solution } from "../engine/engine";
+
+export interface ScopeSpec { pads: { at: Pt; label: string }[]; seconds: number; volts: number }
+export interface Trace { t: number; rows: number[][] }
+
+/** The board's readings: solved once if it's still, or stepped every frame if it moves. */
+export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): { sol: Solution; trace: Trace } {
+  const alive = moves(b);
+  const still = useMemo(() => (alive ? null : solve(b, meter)), [b, meter, alive]);
+  const live = useRef<Live | null>(null), trace = useRef<Trace>({ t: 0, rows: [] });
+  const [, draw] = useState(0);
+  if (alive) {
+    if (!live.current) live.current = new Live(b, meter);
+    else if (live.current.board !== b) live.current.change(b, meter);
+  } else live.current = null;
+  const at = useRef(meter);
+  if (live.current && at.current !== meter) live.current.change(b, meter);
+  at.current = meter;
+
+  useEffect(() => {
+    if (!alive) return;
+    let raf = 0, last = performance.now(), odd = false;
+    const gap = scope ? scope.seconds / 240 : 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      odd = !odd;
+      if (odd || document.hidden) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const l = live.current, tr = trace.current;
+      if (!l) return;
+      l.advance(dt, scope && ((t, v) => {
+        if (t < tr.t) tr.rows = [];
+        if (t - tr.t < gap && t >= tr.t) return;
+        tr.t = t;
+        tr.rows.push([t, ...scope.pads.map(p => v(p.at))]);
+        if (tr.rows.length > 242) tr.rows.shift();
+      }));
+      draw(n => n + 1);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [alive]);
+  return { sol: still ?? live.current!.last, trace: trace.current };
+}
