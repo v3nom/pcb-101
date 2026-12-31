@@ -11,15 +11,17 @@ export interface Saved {
   symbols: boolean;
   volts: boolean;
   bringup: Record<string, boolean>;        // first power-up checklist
+  bench: string;                           // the learner's own workbench circuit, encoded
 }
 const KEY = "pcb101";
-const empty = (): Saved => ({ v: 1, done: {}, step: {}, answers: {}, solved: {}, drafts: {}, symbols: false, volts: false, bringup: {} });
+const empty = (): Saved => ({ v: 1, done: {}, step: {}, answers: {}, solved: {}, drafts: {}, symbols: false, volts: false, bringup: {}, bench: "" });
 
 function clean(x: unknown): Saved | null {
   if (!x || typeof x !== "object" || (x as Saved).v !== 1) return null;
   const s = { ...empty(), ...(x as Saved) };
   for (const k of ["done", "step", "answers", "solved", "drafts", "bringup"] as const)
     if (!s[k] || typeof s[k] !== "object") (s as any)[k] = {};
+  if (typeof s.bench !== "string") s.bench = "";
   return s;
 }
 

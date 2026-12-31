@@ -94,7 +94,10 @@ export const BRINGUP_STEPS = [
   { id: "transfer", group: "Battery last", text: "Test USB-to-battery switch-over under load: unplug USB and confirm 3V3 stays steady without resetting the ESP32, and check charging current matches R_PROG." },
 ] as const;
 
-type Tab = "resistor" | "led" | "divider" | "rc" | "trace" | "bringup";
+const TABS = ["resistor", "led", "divider", "rc", "trace", "bringup"] as const;
+type Tab = (typeof TABS)[number];
+/** The tab a link such as #tools/bringup asks for. */
+export const toolTab = (name?: string): Tab => TABS.find(t => t === name) ?? "resistor";
 
 const LED_PRESETS = [
   { name: "Red", vf: 1.8 },
@@ -103,9 +106,9 @@ const LED_PRESETS = [
   { name: "Blue / White", vf: 3.0 },
 ];
 
-export function ToolsView({ onBack }: { onBack(): void }) {
+export function ToolsView({ start, onBack }: { start?: string; onBack(): void }) {
   const saved = useSaved();
-  const [tab, setTab] = useState<Tab>("resistor");
+  const [tab, setTab] = useState<Tab>(() => toolTab(start));
 
   // Resistor bands
   const [d1, setD1] = useState(4);

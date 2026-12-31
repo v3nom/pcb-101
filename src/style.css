@@ -222,6 +222,11 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .scope-acts { display: flex; gap: 6px; }
 .mini-btn { min-height: 30px; padding: 3px 10px; font-size: 13px; border-radius: 10px; }
 .bar-gloss { flex: none; min-height: 36px; padding: 4px 12px; font-size: 14px; border-radius: 12px; background: rgba(255, 255, 255, .75); border-color: transparent; }
+.bar-gloss .short { display: none; }
+@media (max-width: 480px) {
+  .bar { gap: 4px; padding-inline: 6px; }
+  .bar-gloss { width: 36px; padding: 4px 0; } .bar-gloss .long { display: none; } .bar-gloss .short { display: inline; }
+}
 .bar-gloss:hover { background: #fff; border-color: var(--ink); }
 
 /* Home quick-nav & Pocket Gadget progress */
@@ -290,7 +295,7 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .ins-val { font: 500 14.5px var(--mono); color: var(--soft); }
 .ins-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .vals { display: flex; flex-wrap: wrap; gap: 6px; }
-.note { background: #fff3c4; border-radius: 12px; padding: 8px 12px; margin: 0; font-size: 15px; }
+.note { overflow-wrap: anywhere; background: #fff3c4; border-radius: 12px; padding: 8px 12px; margin: 0; font-size: 15px; }
 .kbd-hint { font-size: 13.5px; color: var(--soft); margin: 0; }
 kbd { font: 700 12px var(--mono); background: #fff; border: 1.5px solid var(--line); border-bottom-width: 2.5px; border-radius: 6px; padding: 1px 6px; color: var(--ink); }
 

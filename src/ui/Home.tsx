@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { board, part, wires, withParts } from "../engine/board";
 import { solve } from "../engine/engine";
+import { SHOW_HARDWARE } from "../flags";
 import { later, lessons, modules } from "../lessons";
 import * as store from "../store";
 import { useSaved } from "./bits";
@@ -93,7 +94,7 @@ export function Home({ go }: { go(id: string): void }) {
         <button type="button" class="qnav-btn" onClick={() => go("tools")}>Calculators &amp; bring-up</button>
         <button type="button" class="qnav-btn" onClick={() => go("drills")}>Practice drills</button>
         <button type="button" class="qnav-btn" onClick={() => go("glossary")}>Glossary &amp; formulas</button>
-        <button type="button" class="qnav-btn" onClick={() => go("hardware")}>Build it for real</button>
+        {SHOW_HARDWARE && <button type="button" class="qnav-btn" onClick={() => go("hardware")}>Build it for real</button>}
       </nav>
       <main class="wrap">
         <GadgetProgress done={saved.done} onOpen={go} />

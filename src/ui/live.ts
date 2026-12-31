@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { moves, type Board, type Pt } from "../engine/board";
+import { key, moves, type Board, type Pt } from "../engine/board";
 import { Live, solve, type Meter, type Solution } from "../engine/engine";
 
 export interface ScopeSpec { pads: { at: Pt; label: string }[]; seconds: number; volts: number }
 export interface Trace { t: number; rows: number[][] }
+
+/** A board where nothing changes still has voltages to show: flat lines. */
+export const flatTrace = (sol: Solution, scope: ScopeSpec): Trace => {
+  const row = scope.pads.map(p => (sol.short ? 0 : sol.volts.get(key(p.at)) ?? 0));
+  return { t: scope.seconds, rows: [[0, ...row], [scope.seconds, ...row]] };
+};
 
 /** The board's readings: solved once if it's still, or stepped every frame if it moves. */
 export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec, paused = false): { sol: Solution; trace: Trace; restart(): void } {
@@ -55,5 +61,6 @@ export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec, pa
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [alive]);
-  return { sol: still ?? live.current!.last, trace: trace.current, restart };
+  const flat = useMemo(() => (still && scope ? flatTrace(still, scope) : null), [still, scope]);
+  return { sol: still ?? live.current!.last, trace: flat ?? trace.current, restart };
 }

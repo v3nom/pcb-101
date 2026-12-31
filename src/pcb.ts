@@ -7,6 +7,8 @@ export interface PcbPart {
   id: string; name: string; w: number; h: number; pads: PcbPad[];
   look?: "module" | "usb" | "chip" | "small" | "crystal";
   locked?: boolean;
+  /** An antenna runs along the top side, before any turning. */
+  antenna?: boolean;
 }
 /** layer 0 is the front (red), 1 the back (blue). */
 export interface Track { net: string; layer: 0 | 1; wide: boolean; path: Cell[] }
@@ -129,6 +131,11 @@ export class PcbCtx {
   missing() { return this.nets().filter(n => !this.routed(n)); }
   apart(a: [string, string], b: [string, string]) { const p = this.pad(...a), q = this.pad(...b); return Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); }
   box(id: string) { const p = this.ex.parts.find(p => p.id === id)!, [x, y] = this.s.at[id], { w, h } = rotDim(p, this.rot(id)); return { x, y, w, h }; }
+  /** Which side of the board a part's own top faces: 0 up, 1 right, 2 down, 3 left. The antenna has to face out over that edge. */
+  antennaAtEdge(id: string) {
+    const b = this.box(id);
+    return [b.y === 0, b.x + b.w === this.ex.cols, b.y + b.h === this.ex.rows, b.x === 0][this.rot(id)];
+  }
   overlaps(): string[] {
     const out = new Set<string>(), ps = this.ex.parts;
     for (const a of ps) {

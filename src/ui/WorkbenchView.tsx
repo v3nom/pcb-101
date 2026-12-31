@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 import { board, edgeKey, edgesOf, key, nextId, part, partAt, THREE, wires, withPins, type Board, type Part, type PartType, type Pt } from "../engine/board";
 import type { Meter } from "../engine/engine";
@@ -14,7 +14,7 @@ import { useSaved } from "./bits";
 
 const COLS = 6, ROWS = 5;
 
-const KIT: { type: PartType; values?: number[]; label?: string }[] = [
+export const KIT: { type: PartType; values?: number[]; label?: string }[] = [
   { type: "wire" },
   { type: "battery", values: [1.5, 3, 3.3, 3.7, 4.2, 5, 6, 9] },
   { type: "resistor", values: [47, 100, 220, 330, 470, 1000, 2200, 4700, 10000, 47000, 100000] },
@@ -46,7 +46,7 @@ const PRESETS: { id: string; name: string; tip: string; make: () => Board; scope
     scopePad: [3, 1],
   },
   {
-    id: "led-npn", name: "LED + NPN switch", tip: "Tap the button to switch the 5 V lamp with tiny base current.",
+    id: "led-npn", name: "Lamp + NPN switch", tip: "Tap the button to switch the 5 V lamp with tiny base current.",
     make: () => board(COLS, ROWS, [
       part("battery", "0,3 0,2", 5, { name: "5 V" }), wires("0,2 0,0 4,0"), wires("0,3 0,4 4,4"),
       part("button", "1,0 1,1", 0), wires("1,1 1,2"), part("resistor", "1,2 2,2", 1000), wires("2,2 3,2"),
@@ -71,10 +71,18 @@ const PRESETS: { id: string; name: string; tip: string; make: () => Board; scope
   },
 ];
 
-interface SavedBoard { parts: Part[]; gnd?: Pt; scope?: Pt }
+interface SavedBoard { parts: Part[]; gnd?: Pt; scope?: Pt; time?: Board["time"] }
+
+/** Links made before the timing was included, or with nonsense in it, get a middling speed. */
+function timing(t: unknown): Board["time"] {
+  const { dt, speed, restartOnClose } = (t ?? {}) as Record<string, unknown>;
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+  if (!ok(dt) || !ok(speed)) return { dt: 1e-3, speed: 0.2 };
+  return { dt, speed, ...(typeof restartOnClose === "string" ? { restartOnClose } : {}) };
+}
 
 export function encodeWorkbench(b: Board, scopePad: Pt | null): string {
-  const payload: SavedBoard = { parts: b.parts, gnd: b.gnd, scope: scopePad ?? undefined };
+  const payload: SavedBoard = { parts: b.parts, gnd: b.gnd, scope: scopePad ?? undefined, time: b.time };
   return compressToEncodedURIComponent(JSON.stringify(payload));
 }
 
@@ -91,7 +99,7 @@ export function decodeWorkbench(encoded: string): { board: Board; scopePad: Pt }
     const b: Board = {
       cols: COLS, rows: ROWS, parts: validParts,
       gnd: Array.isArray(data.gnd) ? data.gnd : [0, 4],
-      time: { dt: 1e-3, speed: 0.2 },
+      time: timing(data.time),
     };
     return { board: b, scopePad: Array.isArray(data.scope) ? data.scope : [3, 1] };
   } catch {
@@ -101,13 +109,14 @@ export function decodeWorkbench(encoded: string): { board: Board; scopePad: Pt }
 
 export function WorkbenchView({ initial, onBack }: { initial?: string; onBack(): void }) {
   const saved = useSaved();
+  // A link opens its own circuit. Otherwise carry on with the learner's last one.
   const boot = useMemo(() => {
-    if (initial) {
-      const dec = decodeWorkbench(initial);
-      if (dec) return dec;
-    }
-    return { board: PRESETS[0].make(), scopePad: PRESETS[0].scopePad ?? ([3, 1] as Pt) };
-  }, [initial]);
+    const linked = initial ? decodeWorkbench(initial) : null;
+    if (linked) return { ...linked, linked: true, note: "This circuit came from a link. Your own one is still saved." };
+    const own = store.get().bench ? decodeWorkbench(store.get().bench) : null;
+    if (own) return { ...own, linked: false, note: null };
+    return { board: PRESETS[0].make(), scopePad: PRESETS[0].scopePad ?? ([3, 1] as Pt), linked: false, note: PRESETS[0].tip };
+  }, []);
 
   const [b, setB] = useState<Board>(boot.board);
   const [past, setPast] = useState<Part[][]>([]);
@@ -119,12 +128,21 @@ export function WorkbenchView({ initial, onBack }: { initial?: string; onBack():
   const [scopePad, setScopePad] = useState<Pt>(boot.scopePad);
   const [pickingScope, setPickingScope] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [note, setNote] = useState<string | null>(PRESETS[0].tip);
+  const [note, setNote] = useState<string | null>(boot.note);
   const [copied, setCopied] = useState(false);
 
   const scopeSpec = useMemo(() => showScope ? { pads: [{ at: scopePad, label: `Pad ${scopePad[0]},${scopePad[1]}` }], seconds: 4, volts: 9 } : undefined, [showScope, scopePad]);
   const shown = useMemo(() => withPins(b, {}), [b]);
   const { sol, trace, restart } = useSolution(shown, meter, scopeSpec, paused);
+
+  // Keep every change: a linked circuit in its link, the learner's own in this browser.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const code = encodeWorkbench(b, scopePad);
+    if (!boot.linked) store.set(() => ({ bench: code }));
+    else try { history.replaceState(null, "", `#workbench/${code}`); } catch { /* the browser limits how often */ }
+  }, [b, scopePad]);
 
   const change = (parts: Part[]) => { setPast(h => [...h.slice(-40), b.parts]); setB(o => ({ ...o, parts })); };
   const undo = () => { if (past.length) { setB(o => ({ ...o, parts: past[past.length - 1] })); setPast(past.slice(0, -1)); setSel(null); } };
@@ -172,9 +190,8 @@ export function WorkbenchView({ initial, onBack }: { initial?: string; onBack():
   const share = async () => {
     const code = encodeWorkbench(b, scopePad);
     const url = `${location.origin}${location.pathname}#workbench/${code}`;
-    history.replaceState(null, "", `#workbench/${code}`);
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2200); }
-    catch { setNote("Share link updated in your browser's address bar."); }
+    catch { setNote(`Copy this link: ${url}`); }
   };
 
   useEffect(() => {
@@ -212,7 +229,7 @@ export function WorkbenchView({ initial, onBack }: { initial?: string; onBack():
       <div class="preset-row">
         <span class="preset-label">Starter circuits:</span>
         {PRESETS.map(p => (
-          <button key={p.id} class="chip" onClick={() => { setB(p.make()); setPast([]); setSel(null); setScopePad(p.scopePad ?? [3, 1]); setNote(p.tip); restart(); }}>
+          <button key={p.id} class="chip" onClick={() => { setPast(h => [...h.slice(-40), b.parts]); setB(p.make()); setSel(null); setScopePad(p.scopePad ?? [3, 1]); setNote(p.tip); restart(); }}>
             {p.name}
           </button>
         ))}

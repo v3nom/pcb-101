@@ -62,7 +62,7 @@ export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string;
       <header class="bar">
         <button type="button" class="square" aria-label="All lessons" onClick={() => go(null)}><Icon d={ICONS.back} /></button>
         <nav aria-label="Lesson steps"><ol>{STEPS.map((s, i) => <li key={s}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => open(i)}>{s}</button></li>)}</ol></nav>
-        <button type="button" class="bar-gloss" onClick={() => setShowGloss(true)} aria-label="Open glossary and formulas">Glossary</button>
+        <button type="button" class="bar-gloss" onClick={() => setShowGloss(true)} aria-label="Open glossary and formulas" title="Glossary"><span class="long">Glossary</span><span class="short">Aa</span></button>
       </header>
       <div ref={top} tabIndex={-1} class="top" />
       {step === 0 && <div class="field"><div class="wrap"><h1>{lesson.title}</h1><p>{lesson.board}</p></div></div>}

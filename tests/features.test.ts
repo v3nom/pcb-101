@@ -11,8 +11,12 @@ import { NetCtx } from "../src/nets";
 import { PcbCtx, rotDim, type PcbExercise } from "../src/pcb";
 import { makeDrill, type DrillCategory } from "../src/ui/DrillsView";
 import { bomToCsv, GADGET_BOM, generateStarterKicadSch } from "../src/ui/HardwareView";
-import { BRINGUP_STEPS, dividerPairs, ledCalc, nearestE12, rcCalc, traceWidthMm } from "../src/ui/ToolsView";
-import { decodeWorkbench, encodeWorkbench } from "../src/ui/WorkbenchView";
+import { BRINGUP_STEPS, dividerPairs, ledCalc, nearestE12, rcCalc, toolTab, traceWidthMm } from "../src/ui/ToolsView";
+import { decodeWorkbench, encodeWorkbench, KIT } from "../src/ui/WorkbenchView";
+import { NAMES } from "../src/ui/ExerciseView";
+import * as fmt from "../src/ui/format";
+import { flatTrace } from "../src/ui/live";
+import * as store from "../src/store";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -42,6 +46,26 @@ describe("PCB 90-degree rotation", () => {
     expect(c3.pads().map(p => [p.x, p.y])).toEqual([[4, 5], [4, 3]]);
     expect(c1.box("R1")).toEqual({ x: 4, y: 3, w: 1, h: 3 });
   });
+});
+
+describe("Antenna placement", () => {
+  const exercises = lessons.find(l => l.lesson.id === "placement")!.lesson;
+  for (const kind of ["build", "debug"] as const) {
+    const ex = exercises[kind] as PcbExercise;
+    const u1 = ex.parts.find(p => p.id === "U1")!;
+    const passes = (at: [number, number], turn: number) => ex.checks[0].test(new PcbCtx(ex, { ...ex.solution, at: { ...ex.solution.at, U1: at }, rot: { U1: turn } }));
+
+    it(`${kind}: only the edge the antenna faces counts`, () => {
+      expect(u1.antenna).toBe(true);
+      const middle: [number, number] = [5, 3];
+      for (let turn = 0; turn < 4; turn++) {
+        const { w, h } = rotDim(u1, turn);
+        const edges: [number, number][] = [[middle[0], 0], [ex.cols - w, middle[1]], [middle[0], ex.rows - h], [0, middle[1]]];
+        expect(edges.map(at => passes(at, turn)), `turned ${turn * 90}°`).toEqual([0, 1, 2, 3].map(side => side === turn));
+        expect(passes(middle, turn)).toBe(false);
+      }
+    });
+  }
 });
 
 describe("Glossary and formulas", () => {
@@ -121,6 +145,62 @@ describe("Practice drills", () => {
       }
     }
   });
+});
+
+describe("Drill answers", () => {
+  it("always offers four different values, each with a unit", () => {
+    let seed = 7;
+    const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+    for (const cat of ["ohm", "bands", "divider", "led", "rc", "power"] as const) for (let i = 0; i < 2000; i++) {
+      const q = makeDrill(cat, rng);
+      expect(new Set(q.options).size, q.prompt).toBe(4);
+      for (const o of q.options) expect(o, q.prompt).toMatch(/^[\d.]+\u00a0[munpµkMG]?[ΩAVWs]$/);
+    }
+  });
+});
+
+describe("Workbench", () => {
+  const rc = board(6, 5, [part("battery", "0,3 0,2", 3.3), part("switch", "1,0 2,0", 0, { closed: true })],
+    { gnd: [0, 4], time: { dt: 2e-3, speed: 1, restartOnClose: "SW1" } });
+
+  it("keeps a circuit's timing in its link", () => {
+    expect(decodeWorkbench(encodeWorkbench(rc, [2, 1]))!.board.time).toEqual(rc.time);
+  });
+
+  it("still opens links without timing, and ignores nonsense timing", () => {
+    for (const time of [undefined, { dt: -1, speed: 1 }, { dt: 1e-3, speed: "fast" }] as never[])
+      expect(decodeWorkbench(encodeWorkbench({ ...rc, time }, [2, 1]))!.board.time).toEqual({ dt: 1e-3, speed: 0.2 });
+  });
+
+  it("gives every part in the kit its own name", () => {
+    const names = KIT.map(k => NAMES[k.type]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("draws a flat line for a circuit that doesn't change", () => {
+    const b = board(4, 4, [part("battery", "0,2 0,1", 5), wires("0,1 0,0 1,0"), part("resistor", "1,0 1,1", 1e4), part("resistor", "1,1 1,2", 1e4), wires("1,2 0,2")]);
+    const t = flatTrace(solve(b), { pads: [{ at: [1, 1], label: "Middle" }], seconds: 4, volts: 9 });
+    expect(t.rows.map(r => r[0])).toEqual([0, 4]);
+    for (const r of t.rows) expect(r[1]).toBeCloseTo(2.5, 3);
+  });
+
+  it("saves the learner's circuit with their progress, and survives backups without one", () => {
+    store.set(() => ({ bench: "abc" }));
+    expect(JSON.parse(store.exportText()).bench).toBe("abc");
+    expect(store.importText(JSON.stringify({ v: 1 }))).toBe(true);
+    expect(store.get().bench).toBe("");
+  });
+});
+
+it("never writes times in scientific notation", () => {
+  expect(fmt.seconds(10000 * 10 * 1e-6 * 10)).toBe("1\u00a0s");
+  expect(fmt.seconds(0.9999)).toBe("1000\u00a0ms");
+});
+
+it("opens the calculator tab a link asks for", () => {
+  expect(toolTab("bringup")).toBe("bringup");
+  expect(toolTab("")).toBe("resistor");
+  expect(toolTab("nope")).toBe("resistor");
 });
 
 describe("Workbench serialization", () => {

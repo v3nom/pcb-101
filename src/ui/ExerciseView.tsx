@@ -17,7 +17,7 @@ import { MeterBar, Range } from "./DemoView";
 import * as fmt from "./format";
 
 export const NAMES = { wire: "Wire", battery: "Cell", resistor: "Resistor", lamp: "Lamp", switch: "Switch", button: "Button", pot: "Knob",
-  capacitor: "Capacitor", diode: "Diode", led: "LED", coil: "Buzzer", npn: "NPN", nmos: "MOSFET", pmos: "MOSFET", ldo: "Regulator", motor: "Motor" } as const;
+  capacitor: "Capacitor", diode: "Diode", led: "LED", coil: "Buzzer", npn: "NPN", nmos: "N-MOSFET", pmos: "P-MOSFET", ldo: "Regulator", motor: "Motor" } as const;
 const SANDBOX = "https://pfalstad.github.io/circuitjs1/mobile.html?ctz=";
 const list = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 
@@ -177,7 +177,7 @@ function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: s
                   {!part.locked ? <button type="button" onClick={() => { change(b.parts.filter(p => p !== part)); setSel(null); }} title="Remove (Del)">Remove</button> : <small>Fixed in place</small>}
                 </div>
               </>
-            ) : note ? <p>{note}</p> : tool ? <p>{tool.type === "wire" ? "Drag from pad to pad, or tap a dashed slot. Tap a wire to take it out." : `Tap a dashed slot to put the ${NAMES[tool.type] === "LED" ? "LED" : NAMES[tool.type].toLowerCase()} there.`}</p>
+            ) : note ? <p>{note}</p> : tool ? <p>{tool.type === "wire" ? "Drag from pad to pad, or tap a dashed slot. Tap a wire to take it out." : `Tap a dashed slot to put the ${/[A-Z]{2}/.test(NAMES[tool.type]) ? NAMES[tool.type] : NAMES[tool.type].toLowerCase()} there.`}</p>
             : <p>Drag from pad to pad to draw wire. Tap a part to see its numbers.</p>}
         </div>
         {ex.scope && <Scope spec={ex.scope} trace={trace} speed={b.time?.speed ?? 1} paused={paused} onPause={() => setPaused(p => !p)} onRestart={() => { setPaused(false); restart(); }} />}

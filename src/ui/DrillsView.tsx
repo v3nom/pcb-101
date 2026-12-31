@@ -20,7 +20,6 @@ function pick<T>(arr: readonly T[], rng: () => number): T {
 function shuffleWithAnswer(correct: string, distractors: string[], rng: () => number): { options: string[]; answer: number } {
   const uniq = [correct];
   for (const d of distractors) if (!uniq.includes(d)) uniq.push(d);
-  while (uniq.length < 4) uniq.push(`${uniq.length * 10}`);
   const items = uniq.slice(0, 4);
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -73,7 +72,8 @@ export function makeDrill(cat: DrillCategory, rng: () => number = Math.random): 
     const wrong2 = vin * (r2 / r1);
     const { options, answer } = shuffleWithAnswer(
       fmt.volts(vout),
-      [fmt.volts(wrong1), fmt.volts(vin / 2), fmt.volts(Math.min(vin, wrong2)), fmt.volts(vout / 2)],
+      // Equal resistors make the first few guesses the same, so keep spares.
+      [wrong1, vin / 2, Math.min(vin, wrong2), vout / 2, vin * 2 / 3, vin / 3].map(fmt.volts),
       rng,
     );
     return {

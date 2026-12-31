@@ -7,6 +7,18 @@ import { ExShell } from "./ExShell";
 const S = 18, FRONT = "#e4483b", BACK = "#3d7ff0";
 const c = (v: number) => v * S + S / 2;
 
+/** Shows which end of a module has to face off the board. */
+function Antenna({ w, h, box, turn }: { w: number; h: number; box: { x: number; y: number; w: number; h: number }; turn: number }) {
+  const n = 8, step = (w * S - 24) / n;
+  const wave = Array.from({ length: n }, (_, i) => `${i % 2 ? "V8" : "V20"}h${step}`).join("");
+  return (
+    <g transform={`translate(${(box.x + box.w / 2) * S} ${(box.y + box.h / 2) * S}) rotate(${turn * 90}) translate(${-w * S / 2} ${-h * S / 2})`} pointer-events="none">
+      <path d={`M12 8${wave}`} fill="none" stroke="#e4a11b" stroke-width="3" stroke-linejoin="round" />
+      <text x={w * S / 2} y="34" text-anchor="middle" class="net">antenna</text>
+    </g>
+  );
+}
+
 export function PcbView({ ex, id, onSolved }: { ex: PcbExercise; id: string; onSolved(): void }) {
   const [s, setS] = useState<PcbState>(() => {
     const d = store.get().drafts[id] as unknown as PcbState | undefined;
@@ -194,6 +206,7 @@ export function PcbView({ ex, id, onSolved }: { ex: PcbExercise; id: string; onS
         {ex.parts.map(p => { const b = ctx.box(p.id), picked = held?.id === p.id || selPart === p.id; return (
           <g key={p.id} class={ex.can.move && !p.locked ? "grab" : ""}>
             <rect x={b.x * S + 1} y={b.y * S + 1} width={b.w * S - 2} height={b.h * S - 2} rx="5" fill={p.look === "module" ? "#e8e6f0" : p.look === "usb" ? "#d5d9e2" : "#fff"} fill-opacity=".85" stroke={picked ? "#ffb020" : "#2b2650"} stroke-width={picked ? 3 : 1.6} />
+            {p.antenna && <Antenna w={p.w} h={p.h} box={b} turn={ctx.rot(p.id)} />}
           </g>); })}
         {ex.keepout && <text x={(ex.keepout.x + ex.keepout.w / 2) * S} y={(ex.keepout.y + ex.keepout.h / 2) * S + 4} text-anchor="middle" fill="#b3261e">{ex.keepout.label}</text>}
         {layer ? <>{drawn(0)}{drawn(1)}</> : <>{drawn(1)}{drawn(0)}</>}

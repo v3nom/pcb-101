@@ -1,7 +1,6 @@
 const trim = (x: number, digits: number) => {
   if (Math.abs(x) >= 1000) return String(Math.round(x));
-  const s = x.toPrecision(digits);
-  return s.includes(".") ? s.replace(/\.?0+$/, "") : String(Number(s));
+  return String(Number(x.toPrecision(digits)));
 };
 const NB = "\u00a0";
 
@@ -29,6 +28,7 @@ export function farads(c: number) {
   return c >= 1e-6 ? `${trim(c * 1e6, 3)}${NB}µF` : c >= 1e-9 ? `${trim(c * 1e9, 3)}${NB}nF` : `${trim(c * 1e12, 3)}${NB}pF`;
 }
 export function seconds(t: number) {
+  t = Number(t.toPrecision(9)); // 0.1 × 10 can land just under 1
   return t >= 1 ? `${trim(t, 3)}${NB}s` : t >= 1e-3 ? `${trim(t * 1e3, 3)}${NB}ms` : t >= 1e-6 ? `${trim(t * 1e6, 3)}${NB}µs` : `${trim(t * 1e9, 3)}${NB}ns`;
 }
 export const hertz = (f: number) => (f >= 1e6 ? `${trim(f / 1e6, 3)}${NB}MHz` : f >= 1000 ? `${trim(f / 1000, 3)}${NB}kHz` : `${trim(f, 3)}${NB}Hz`);

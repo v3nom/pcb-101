@@ -23,7 +23,7 @@ const first = { kind: "pcb" as const, cols: 16, rows: 9, parts: firstParts, can:
 
 // ---- Placement ----
 const placeParts: PcbPart[] = [
-  { id: "U1", name: "ESP32-S3", w: 10, h: 9, look: "module", pads: pads("3V3@0,3@3V3 GND@0,5@GND SDA@9,3@SDA SCL@9,5@SCL") },
+  { id: "U1", name: "ESP32-S3", w: 10, h: 9, look: "module", antenna: true, pads: pads("3V3@0,3@3V3 GND@0,5@GND SDA@9,3@SDA SCL@9,5@SCL") },
   { id: "J1", name: "USB", w: 4, h: 3, look: "usb", pads: pads("5V@0,0@5V GND@3,0@GND") },
   { id: "U2", name: "3.3 V", w: 3, h: 3, look: "chip", pads: pads("IN@0,2@5V GND@2,2@GND OUT@1,0@3V3") },
   { id: "C1", name: "10 µF", w: 3, h: 1, look: "small", pads: pads("1@0,0@5V 2@2,0@GND") },
@@ -32,7 +32,7 @@ const placeParts: PcbPart[] = [
 ];
 const at = (s: string): PcbState => ({ at: Object.fromEntries(s.trim().split(/\s+/).map(p => { const [id, xy] = p.split("@"); return [id, xy.split(",").map(Number) as unknown as [number, number]]; })), tracks: [], vias: [] });
 const placed = at("U1@8,0 J1@1,13 U2@1,8 C1@1,11 C2@4,3 U3@14,11");
-const antenna = { label: "The antenna end sits at the top edge", test: (c: { box(id: string): { y: number } }) => c.box("U1").y === 0 };
+const antenna: PcbExercise["checks"][number] = { label: "The antenna end sits at a board edge, facing out", test: c => c.antennaAtEdge("U1") };
 const socket: PcbExercise["checks"][number] = { label: "The USB socket sits at an edge", test: c => { const b = c.box("J1"); return b.x === 0 || b.y === 0 || b.x + b.w === 20 || b.y + b.h === 16; } };
 const nothing: PcbExercise["checks"][number] = { label: "Nothing overlaps", test: c => !c.overlaps().length };
 
