@@ -33,7 +33,7 @@ const rc = (r: number, c: number, swap = false, on = false, o: Partial<Part> = {
   supply(3.3, "3.3 V"), w("0,1 0,0"), part("switch", "0,0 1,0", 0, { ...lock, closed: on, name: "Power" }), w("1,0 2,0"),
   swap ? part("capacitor", "2,0 2,1", c, o) : part("resistor", "2,0 2,1", r, o), swap ? part("resistor", "2,1 2,2", r, o) : part("capacitor", "2,1 2,2", c, o),
   wires("2,2 2,3", o), w("2,3 0,3 0,2"), wires("2,1 3,1", o),
-], { gnd: [0, 3], pins: [{ id: "EN", at: [3, 1], kind: "digital" }], time: slow });
+], { gnd: [0, 3], pins: [{ id: "EN", at: [3, 1], kind: "digital" }], time: { ...slow, restartOnClose: "SW1" } });
 /** When the EN pin turns HIGH after power-up, and whether it stays there. */
 function wakes(c: Ctx) {
   let at = NaN, end = 0;
@@ -104,9 +104,9 @@ export const module3: Module = {
       id: "capacitor", title: "A capacitor stores charge", minutes: 15,
       board: "When the ESP32 turns its radio on, it suddenly wants several times more current. Small capacitors next to it cover the gap until the supply catches up.",
       read: [
-        { p: "A **capacitor** is two metal plates with a thin insulator between them. Charge can't cross the gap, but it can pile up: extra electrons on one plate, too few on the other. Connect a battery and it fills until its voltage matches the battery's. Take the battery away, and the charge stays." },
+        { p: "A **capacitor** is two metal plates with a thin insulator between them. Charge can't cross the gap, but it can pile up: extra electrons on one plate, too few on the other. Connect a battery and it fills until its voltage matches the battery's. Disconnect both plates and an ideal capacitor keeps its charge." },
         { demo: charging },
-        { p: "At first a lot of current flows. As the capacitor fills, the current fades to nothing. So a full capacitor **blocks steady current** and only lets **changes** through." },
+        { p: "The two resistors here divide 3.3 V down to 3.0 V. As the capacitor approaches 3.0 V, current into it fades to zero. Open the switch and it discharges through the 10 kΩ resistor. So a full capacitor **blocks steady current** and only lets **changes** through." },
         { p: "How much it holds is its **capacitance**, measured in **farads (F)**. One farad holds 1 coulomb for every volt. That's enormous, so real parts are in microfarads (µF), **nanofarads (nF)**, which are a thousand times smaller, and **picofarads (pF)**, a thousand times smaller again." },
         { formula: "Q = C × V", say: "Q is the charge in coulombs, C is the capacitance in farads, and V is the voltage." },
         { h: "What it does on your board" },
@@ -173,16 +173,16 @@ export const module3: Module = {
       predict: [
         { ask: "You swap the resistor for one twice as big. How long does charging take now?",
           options: ["Half as long", "The same", "Twice as long"], answer: 2, why: "τ = R × C. Double R and you double the time.",
-          show: { label: "Resistor and capacitor", tip: "Tap Power off and on, then change the resistor.", controls: [{ kind: "choice", id: "r", label: "Resistor", options: ["10 kΩ", "20 kΩ"], start: 0 }], make: v => rc([10000, 20000][v.r], 1e-6, false, true), scope: { pads: [{ at: [2, 1], label: "EN" }], seconds: 0.1, volts: 3.3 } } },
+          show: { label: "Resistor and capacitor", tip: "Choose a resistor, then turn Power off and on to replay from empty.", controls: [{ kind: "choice", id: "r", label: "Resistor", options: ["10 kΩ", "20 kΩ"], start: 0 }], make: v => rc([10000, 20000][v.r], 1e-6, false, true), scope: { pads: [{ at: [3, 1], label: "EN" }], seconds: 0.1, volts: 3.3 } } },
         { ask: "What's the time constant of 10 kΩ and 1 µF?",
           options: ["0.1 ms", "10 ms", "1 s"], answer: 1, why: "10,000 × 0.000001 = 0.01 s, or 10 ms. Shortcut: kilohms × microfarads = milliseconds.",
-          show: { label: "10 kΩ and 1 µF", tip: "Tap Power off and on.", make: () => rc(10000, 1e-6, false, true), scope: { pads: [{ at: [2, 1], label: "EN" }], seconds: 0.06, volts: 3.3 } } },
+          show: { label: "10 kΩ and 1 µF", tip: "Turn Power off and on to replay from empty.", make: () => rc(10000, 1e-6, false, true), scope: { pads: [{ at: [3, 1], label: "EN" }], seconds: 0.06, volts: 3.3 } } },
       ],
       build: {
-        title: "Wait for it", goal: "Hold EN LOW at power-on, then let it go HIGH **5 to 50 ms** later. Tap Power to test it.",
-        start: board(4, 4, [supply(3.3, "3.3 V"), w("0,1 0,0"), part("switch", "0,0 1,0", 0, { ...lock, name: "Power" }), w("1,0 2,0"), w("2,3 0,3 0,2")], { gnd: [0, 3], pins: [{ id: "EN", at: [3, 1], kind: "digital" }], time: slow }),
+        title: "Wait for it", goal: "Hold EN LOW at power-on, then let it go HIGH **5 to 50 ms** later. Closing Power starts a fresh test with an empty capacitor.",
+        start: board(4, 4, [supply(3.3, "3.3 V"), w("0,1 0,0"), part("switch", "0,0 1,0", 0, { ...lock, name: "Power" }), w("1,0 2,0"), w("2,3 0,3 0,2")], { gnd: [0, 3], pins: [{ id: "EN", at: [3, 1], kind: "digital" }], time: { ...slow, restartOnClose: "SW1" } }),
         kit: [{ type: "wire" }, { type: "resistor", values: [1000, 10000, 100000] }, { type: "capacitor", values: [1e-8, 1e-7, 1e-6, 1e-5] }],
-        scope: { pads: [{ at: [2, 1], label: "EN" }], seconds: 0.1, volts: 3.3 }, checks: rcChecks,
+        scope: { pads: [{ at: [3, 1], label: "EN" }], seconds: 0.1, volts: 3.3 }, checks: rcChecks,
         hints: ["It's a pull-up again, but with a capacitor where the button was.", "10 kΩ from the top to the middle pad, 1 µF from there to ground, and a wire to EN. That gives 10 ms × 1.4 = 14 ms."],
         solution: rc(10000, 1e-6),
         after: "This exact pair is on nearly every ESP32 board. Add a button across the capacitor and you've got reset.",
@@ -190,7 +190,7 @@ export const module3: Module = {
       debug: {
         title: "Starts, then dies", goal: "This ESP32 starts for a moment at power-on, then switches off for good. The same two parts are there, so what's wrong?",
         start: rc(10000, 1e-6, true), kit: [{ type: "wire" }, { type: "resistor", values: [10000] }, { type: "capacitor", values: [1e-6] }],
-        scope: { pads: [{ at: [2, 1], label: "EN" }], seconds: 0.1, volts: 3.3 }, checks: rcChecks,
+        scope: { pads: [{ at: [3, 1], label: "EN" }], seconds: 0.1, volts: 3.3 }, checks: rcChecks,
         hints: ["Which part should hold EN up in the long run? Which one should only slow it down?", "They've swapped places. The capacitor passes the first jump, then blocks, and the resistor pulls EN down. Put the resistor on top and the capacitor below."],
         solution: rc(10000, 1e-6),
         after: "Same parts, opposite behaviour. With the capacitor on top you get a short pulse at power-on, which is sometimes useful, but not here.",
@@ -204,7 +204,7 @@ export const module3: Module = {
       read: [
         { p: "A **diode** is a one-way valve. Current flows from its **anode** to its **cathode**, the way the arrow in its symbol points, and not back. On the real part, a stripe marks the cathode." },
         { p: "The valve isn't free. A diode needs a certain voltage before it opens, its **forward voltage**: about 0.7 V for an ordinary one and about 0.3 V for a **Schottky** diode. Below that, almost nothing flows. Just above it, the current shoots up." },
-        { p: "An **LED** is a diode that gives light. A red one drops about 1.8 V, and blue and white ones about 3 V. A few milliamps make it clearly visible. More than about 20 mA for long, and it dies." },
+        { p: "An **LED** is a diode that gives light. A red one drops about 1.8 V, and blue and white ones about 3 V. A few milliamps make it clearly visible. Check the maker's limits for continuous current and reverse voltage. They vary by part." },
         { demo: {
           label: "A red LED and its resistor", tip: "Make the resistor smaller, but watch the current.",
           controls: [{ kind: "slider", id: "r", label: "Resistor", min: 50, max: 2000, step: 10, start: 1000, show: fmt.ohms }],
@@ -216,8 +216,8 @@ export const module3: Module = {
         { p: "On a new LED, the long leg is the anode, the side that goes towards +." },
       ],
       predict: [
-        { ask: "The LED is the wrong way round. What happens when you switch on?",
-          options: ["It burns out", "It stays dark, unharmed", "It lights, but dimmer"], answer: 1, why: "It's a diode, so nothing flows backwards. At a few volts that does no harm. Turn it round and it works.",
+        { ask: "This LED allows up to 5 V in reverse. What happens if you connect it backwards on 3.3 V?",
+          options: ["It burns out", "It stays dark, unharmed", "It lights, but dimmer"], answer: 1, why: "Only tiny leakage flows. Here 3.3 V is below this LED's reverse limit. Check that limit before trying this with another part.",
           show: { label: "A backwards LED", make: () => ledLoop(330, true), readouts: s => [{ label: "Current", value: fmt.amps(s.amps.get("LED1")!) }] } },
         { ask: "You connect a red LED straight to 3.3 V, with no resistor. What happens?",
           options: ["It's a bit brighter than usual", "It burns out", "Nothing"], answer: 1, why: "It would like to drop 1.8 V, but it's forced to take 3.3 V. The current shoots up until something gives.",
@@ -286,12 +286,12 @@ export const module3: Module = {
       id: "mosfet", title: "MOSFETs, buzzers and kickback", minutes: 16,
       board: "This lesson ends with the real buzzer driver for your gadget. The same circuit works for small motors and relays.",
       read: [
-        { p: "A **MOSFET** is a transistor controlled by **voltage** instead of current. Its legs are the **gate**, the **drain** and the **source**. Put 3.3 V on the gate and the way from drain to source opens. The gate itself draws practically nothing, so it needs no base resistor." },
+        { p: "A **MOSFET** is a transistor controlled by **voltage** instead of current. Its legs are the **gate**, the **drain** and the **source**. In this circuit the source is grounded and 3.3 V on the gate turns our N-type device on. The gate itself draws practically nothing, so it needs no base resistor." },
         { figure: "symbols2" },
         { p: "An **N-type** goes below the load, like the NPN did. A **P-type** goes above the load and works upside down: pull its gate LOW to switch it on. You'll use one for the battery." },
-        { p: "Two things to check when you buy one. It must be **logic-level**, meaning fully open at 3.3 V. And while the ESP32 starts, its pins float, so add a 10 kΩ or 100 kΩ resistor from gate to ground. Otherwise the buzzer may shriek at every start." },
+        { p: "Two things to check when you buy one. Choose a **logic-level** part whose datasheet specifies low on-resistance at a gate-to-source voltage your pin can supply. The threshold only tells you when it starts conducting. While the ESP32 starts, the pin may float, so add a 10 kΩ or 100 kΩ resistor from gate to ground. Otherwise the buzzer may shriek at every start." },
         { h: "The kick at switch-off" },
-        { p: "Inside a buzzer, motor or relay is a **coil** of wire. Current through a coil has a kind of momentum: the coil fights every change. Cut the current suddenly and it keeps pushing, driving the voltage up until something breaks." },
+        { p: "Inside a magnetic buzzer, brushed motor or relay is a **coil** of wire. Current through a coil has a kind of momentum: the coil fights every change. Cut the current suddenly and it keeps pushing, driving the voltage up until something breaks." },
         { demo: {
           label: "Switching a buzzer off", tip: "Compare the spike with and without the diode.",
           controls: [{ kind: "choice", id: "d", label: "Diode across the buzzer", options: ["None", "Fitted"], start: 0 }],
@@ -302,7 +302,7 @@ export const module3: Module = {
       ],
       predict: [
         { ask: "How much current does the MOSFET's gate take from the pin while the lamp is on?", options: ["Practically none", "About a hundredth of the lamp's", "The same as the lamp"], answer: 0, why: "The gate is insulated from the rest. It only takes a tiny gulp when it switches, like filling a very small capacitor.",
-          show: { label: "A MOSFET switching a lamp", tip: "Tap the purple tag.", make: () => board(4, 4, [supply(5, "5 V"), wires("0,1 0,0 3,0"), part("lamp", "3,0 3,1", 83, { rated: 0.3 }), part("nmos", "3,1 3,3"), wires("2,2 3,2"), wires("3,3 0,3 0,2")], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 2], kind: "output", level: 1 }] }), readouts: s => [{ label: "Through the lamp", value: fmt.amps(s.amps.get("LA1")!) }, { label: "Into the gate", value: fmt.amps(s.amps.get("W4")!) }] } },
+          show: { label: "A MOSFET switching a lamp", tip: "Tap the purple tag.", make: () => board(4, 4, [supply(5, "5 V"), wires("0,1 0,0 3,0"), part("lamp", "3,0 3,1", 83, { rated: 0.3 }), part("nmos", "3,1 3,3"), wires("2,2 3,2", { id: "Gate" }), wires("3,3 0,3 0,2")], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 2], kind: "output", level: 1 }] }), readouts: s => [{ label: "Through the lamp", value: fmt.amps(s.amps.get("LA1")!) }, { label: "Into the gate", value: fmt.amps(s.amps.get("Gate")!) }] } },
         { ask: "This buzzer has no diode, and GPIO5 goes LOW. How high does the voltage at the MOSFET's drain jump?", options: ["It drops to 0 V", "To 5 V", "Far above 5 V"], answer: 2, why: "The coil keeps pushing current into a switch that just closed the door. In this simulation it reaches hundreds of volts for a moment. Many small MOSFETs are only made for 20 to 60 V.",
           show: { label: "A buzzer with no diode", make: () => buzzer("none", 1), readouts: () => [{ label: "Peak at switch-off", value: `${Math.round(seen().without)} V` }] } },
       ],

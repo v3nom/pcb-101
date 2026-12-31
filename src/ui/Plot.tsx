@@ -5,15 +5,23 @@ export type Tone = "blue" | "coral" | "yellow" | "mint" | "grey";
 export const TONES: Record<Tone, string> = { blue: "#3d8bfd", coral: "#ff5d4d", yellow: "#e8a90c", mint: "#1f9d6b", grey: "#9a96b0" };
 export interface PlotData {
   title: string;
-  x: { max: number; label: string; ticks?: [number, string][] };
-  y: { max: number; ticks: [number, string][] };
+  /** Top-down path with equal scales. Final heading in degrees clockwise from up. */
+  heading?: number;
+  x: { min?: number; max: number; label: string; ticks?: [number, string][] };
+  y: { min?: number; max: number; ticks: [number, string][] };
   lines: { label: string; tone: Tone; pts: [number, number][]; dash?: boolean }[];
   bands?: { from: number; to: number; label: string; tone: Tone }[];
 }
 const W = 340, L = 50, T = 12, B = 26;
 
 export function Plot({ d, h = 170 }: { d: PlotData; h?: number }) {
-  const x = (v: number) => L + (v / d.x.max) * (W - L - 8), y = (v: number) => T + (1 - v / d.y.max) * (h - T - B);
+  const left = d.x.min ?? 0, bottom = d.y.min ?? 0, width = W - L - 8;
+  if (d.heading !== undefined) h = T + B + width * (d.y.max - bottom) / (d.x.max - left);
+  const x = (v: number) => L + (v - left) / (d.x.max - left) * width;
+  const y = (v: number) => T + (1 - (v - bottom) / (d.y.max - bottom)) * (h - T - B);
+  const arrow = ([a, b]: [number, number], angle: number, colour: string, length: number) =>
+    <path transform={`translate(${x(a)} ${y(b)}) rotate(${angle})`} d={`M0 0V-${length}m-5 6l5 -6 5 6`}
+      stroke={colour} stroke-width="3" stroke-linecap="round" fill="none" />;
   return (
     <figure class="profile plot">
       <figcaption>{d.title}</figcaption>
@@ -22,6 +30,10 @@ export function Plot({ d, h = 170 }: { d: PlotData; h?: number }) {
         {d.y.ticks.map(([v, s]) => <g key={s}><path d={`M${L} ${y(v)}H${W - 8}`} stroke="#dfe7ee" stroke-width="1.5" /><text x={L - 6} y={y(v) + 4} text-anchor="end">{s}</text></g>)}
         {d.x.ticks?.map(([v, s]) => <text key={s} x={x(v)} y={h - 8} text-anchor={v >= d.x.max * 0.97 ? "end" : "middle"}>{s}</text>)}
         {d.lines.map(l => <path key={l.label} d={"M" + l.pts.map(p => `${x(p[0]).toFixed(1)} ${y(Math.min(d.y.max * 1.02, p[1])).toFixed(1)}`).join("L")} fill="none" stroke={TONES[l.tone]} stroke-width="3.5" stroke-linejoin="round" stroke-dasharray={l.dash ? "3 7" : undefined} stroke-linecap="round" />)}
+        {d.heading !== undefined && <>
+          {arrow(d.lines[0].pts[0], 0, TONES.blue, 24)}
+          {arrow(d.lines[0].pts.at(-1)!, d.heading, "#ce5600", 15)}
+        </>}
       </svg>
       <div class="key">{d.lines.map(l => <span key={l.label}><i style={{ background: TONES[l.tone] }} />{l.label}</span>)}{d.x.label && <em>{d.x.label}</em>}</div>
     </figure>

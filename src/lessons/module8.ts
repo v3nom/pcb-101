@@ -60,30 +60,44 @@ const driverParts: NetPart[] = [
 const driverChecks: NetsExercise["checks"] = [
   { label: "Motor power from 5V, logic from 3V3, one shared ground", test: c => c.is({ "U8.VM": "5V", "U8.VCC": "3V3", "U8.GND": "GND", "U1.GND": "GND", "U1.3V3": "3V3" }) },
   { label: "The driver is awake", test: c => c.net("U8.STBY") === "3V3" },
-  { label: "Two control lines, and the motor between the outputs", test: c => c.joined("U1.GPIO6", "U8.IN1") && c.joined("U1.GPIO7", "U8.IN2") && !c.joined("U8.IN1", "U8.IN2") && c.between("motor", c.net("U8.OUT1"), c.net("U8.OUT2")).length === 1 && ![c.net("U8.OUT1"), c.net("U8.OUT2")].some(n => ["5V", "3V3", "GND"].includes(n!)) },
+  { label: "Two control lines, and the motor between the outputs", test: c => c.joined("U1.GPIO6", "U8.IN1") && c.joined("U1.GPIO7", "U8.IN2") && c.separate(["U8.IN1", "U8.IN2", "U8.OUT1", "U8.OUT2"], ["5V", "3V3", "GND"]) && c.between("motor", c.net("U8.OUT1"), c.net("U8.OUT2")).length === 1 },
   { label: "100 µF beside the motor supply", test: c => c.between("capacitor", "5V", "GND").length === 1 },
 ];
 
 // ---- Steering ----
 const BASE = 0.12, TOP = 0.6;
 const mix = (v: Record<string, number>) => { const c = (x: number) => Math.max(-100, Math.min(100, x)); return { l: c(v.t + v.s), r: c(v.t - v.s) }; };
-function way(v: Record<string, number>): [number, number][] {
-  const { l, r } = mix(v), out: [number, number][] = [];
-  let x = 0.7, y = 0.15, a = Math.PI / 2;
+function way(v: Record<string, number>) {
+  const { l, r } = mix(v);
+  const vl = l * TOP / 100, vr = r * TOP / 100;
+  const speed = (vl + vr) / 2, turnRate = (vl - vr) / BASE;
+  // Exact constant-wheel-speed arc, measured clockwise from straight ahead.
+  const pts: [number, number][] = [];
   for (let i = 0; i <= 120; i++) {
-    out.push([x, y]);
-    const vl = (l / 100) * TOP, vr = (r / 100) * TOP, dt = 2 / 120;
-    a += ((vr - vl) / BASE) * dt;
-    x = Math.max(0, Math.min(1.4, x + ((vl + vr) / 2) * Math.cos(a) * dt)); y = Math.max(0, Math.min(1.5, y + ((vl + vr) / 2) * Math.sin(a) * dt));
+    const t = 2 * i / 120, a = turnRate * t;
+    pts.push(turnRate === 0 ? [0, speed * t] :
+      [speed / turnRate * (1 - Math.cos(a)), speed / turnRate * Math.sin(a)]);
   }
-  return out;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const width = Math.max(...xs) - Math.min(...xs), height = Math.max(...ys) - Math.min(...ys);
+  const side = Math.max(width, height, 0.25) * 1.3;
+  const x = Math.min(...xs) - (side - width) / 2, y = Math.min(...ys) - (side - height) / 2;
+  return { pts, x, y, side, degrees: 2 * turnRate * 180 / Math.PI };
 }
 const radius = (v: Record<string, number>) => { const { l, r } = mix(v); return l === r ? Infinity : ((BASE / 2) * (l + r)) / (l - r); };
 const steer = (label: string, tip: string, start: { t: number; s: number }): Demo => ({
   label, tip,
   controls: [{ kind: "slider", id: "t", label: "Forward", min: -100, max: 100, step: 5, start: start.t, show: v => `${v}%` }, { kind: "slider", id: "s", label: "Right", min: -100, max: 100, step: 5, start: start.s, show: v => `${v}%` }],
-  plot: v => ({ title: "Two seconds of driving, seen from above", x: { max: 1.4, label: "Starts at the bottom, facing up", ticks: [] }, y: { max: 1.5, ticks: [[0, "0 m"], [1, "1 m"]] }, lines: [{ label: "Path", tone: "coral", pts: way(v) }] }),
-  readouts: (_s, _b, v) => { const m = mix(v); return [{ label: "Left motor", value: `${m.l}%` }, { label: "Right motor", value: `${m.r}%` }]; },
+  plot: v => {
+    const { pts, x, y, side, degrees } = way(v);
+    return {
+      title: "Two seconds of driving, seen from above",
+      x: { min: x, max: x + side, label: "Blue starts facing up. Orange shows the final heading." },
+      y: { min: y, max: y + side, ticks: [[0, "0 m"], [y + side, (y + side).toFixed(2) + " m"], [y, y.toFixed(2) + " m"]] },
+      lines: [{ label: "Path", tone: "coral", pts }], heading: degrees,
+    };
+  },
+  readouts: (_s, _b, v) => { const m = mix(v); return [{ label: "Left motor", value: `${m.l}%` }, { label: "Right motor", value: `${m.r}%` }, { label: "Turn (+ right)", value: `${Math.round(way(v).degrees)}°` }]; },
 });
 
 // ---- Losing the signal ----
@@ -108,15 +122,19 @@ const servoParts: NetPart[] = [
 
 // ---- Power ----
 const carParts: NetPart[] = [
-  { id: "BT1", name: "Two cells", look: "chip", left: ["+", "middle", "−"], note: "18650, in series" },
+  { id: "BT1", name: "Inside pack", look: "chip", left: ["+", "middle", "−"], note: "2S model only" },
   { id: "F1", name: "Fuse", look: "fuse", left: ["1"], right: ["2"] },
   { id: "U6", name: "Protection", look: "chip", left: ["B+", "BM", "B−"], right: ["P+", "P−"] },
   { id: "Q1", name: "P-type", look: "mosfet", left: ["G"], right: ["S", "D"] }, two("R1", "resistor", 100000), two("SW1", "switch", undefined, undefined, "Switch"),
   { id: "U7", name: "Step-down", look: "chip", left: ["IN+", "IN−"], right: ["OUT+", "OUT−"], note: "to 5 V" },
-  { id: "U1", name: "ESP32, driver, servo", look: "chip", left: ["5V", "GND"] },
+  { id: "U1", name: "5 V board, driver, servo", look: "chip", left: ["5V", "GND"] },
 ];
 const carNets = ["CELL+", "FUSED", "MIDDLE", "CELL−", "PACK+", "GATE", "SWITCHED", "5V", "GND"];
 const carChecks: NetsExercise["checks"] = [
+  { label: "Each pack and supply node has its own name", test: c => c.is({
+    "BT1.+": "CELL+", "BT1.middle": "MIDDLE", "BT1.−": "CELL−", "U6.B+": "FUSED",
+    "U6.P+": "PACK+", "Q1.G": "GATE", "Q1.D": "SWITCHED", "U7.OUT+": "5V", "U6.P−": "GND",
+  }) },
   { label: "The fuse sits between the cells and the protection board", test: c => c.between("fuse", c.net("BT1.+"), c.net("U6.B+")).length === 1 },
   { label: "The protection board sees both cells", test: c => c.joined("BT1.middle", "U6.BM") && c.joined("BT1.−", "U6.B−") && !c.joined("U6.BM", "U6.B−") && !c.joined("U6.B−", "U6.P−") },
   { label: "The MOSFET switches the + side, and is off unless the switch says on", test: c => c.joined("Q1.S", "U6.P+") && c.between("resistor", c.net("Q1.G"), c.net("Q1.S")).length === 1 && c.between("switch", c.net("Q1.G"), "GND").length === 1 },
@@ -132,7 +150,7 @@ export const module8: Module = {
       id: "motor", title: "What a motor really does", minutes: 13,
       board: "A small remote-controlled car: two motors, an ESP32 and two lithium cells, and one version with tracks, one with steered wheels. We'll go through it part by part.",
       read: [
-        { p: "A **DC motor** is a coil that can turn, sitting between magnets. DC means direct current, the kind a battery gives. Current makes the coil magnetic, the magnets push it round, and small contacts swap the direction at every half turn, so it keeps going. Swap + and −, and it turns the other way." },
+        { p: "A brushed **DC motor** like ours is a coil that can turn, sitting between magnets. DC means direct current, the kind a battery gives. Current makes the coil magnetic, the magnets push it round, and small contacts swap the direction at every half turn, so it keeps going. Swap + and −, and it turns the other way." },
         { p: "Two rules cover nearly everything. **Voltage sets the speed. The load sets the current.** On a bench it spins freely and draws little. Climbing a ramp, it draws more. Held still, it draws the most of all, the **stall current**, often ten times the normal one." },
         { p: "Why? A turning motor is also a generator. It makes its own voltage against the battery, called **back-EMF**, and that leaves little to push current. When it stands still, there's no back-EMF, and only the coil's small resistance limits the current. That's also how motors burn out: stuck, with full voltage on." },
         { p: "Small motors are fast and weak, about 30,000 turns a minute. A **gearbox** trades speed for strength. 100:1 means the wheel turns 100 times slower and pushes about 100 times harder, minus some friction." },
@@ -141,7 +159,7 @@ export const module8: Module = {
       ],
       predict: [
         { ask: "The car drives into a wall and the wheels stop, but the motor stays on. What happens to its current?", options: ["It drops to zero", "It rises to the maximum", "It stays the same"], answer: 1, why: "No turning means no back-EMF. After a few seconds of that, the motor and its driver get very hot. A good program notices and stops.",
-          show: { label: "A motor on 6 V", tip: "Here it's simplified: it turns with the current.", controls: [{ kind: "choice", id: "r", label: "The wheel is", options: ["Turning freely", "Held still"], start: 0 }], make: v => board(4, 4, [part("battery", "0,2 0,1", 6, { name: "6 V" }), wires("0,1 0,0 3,0 3,1"), part("motor", "3,1 3,2", [90, 7.5][v.r], { name: "Motor" }), wires("3,2 3,3 0,3 0,2")]), readouts: s => [{ label: "Current", value: fmt.amps(s.amps.get("M1")!) }] } },
+          show: { label: "A motor on 6 V", tip: "This drawing uses different resistances to approximate running and stalled current. The shaft animation only shows current direction.", controls: [{ kind: "choice", id: "r", label: "The wheel is", options: ["Turning freely", "Held still"], start: 0 }], make: v => board(4, 4, [part("battery", "0,2 0,1", 6, { name: "6 V" }), wires("0,1 0,0 3,0 3,1"), part("motor", "3,1 3,2", [90, 7.5][v.r], { name: "Motor" }), wires("3,2 3,3 0,3 0,2")]), readouts: s => [{ label: "Current", value: fmt.amps(s.amps.get("M1")!) }] } },
         { ask: "You swap a 50:1 gearbox for a 150:1. What does the car do?", options: ["Goes faster, climbs worse", "Goes slower, climbs better", "Just makes more noise"], answer: 1, why: "Three times slower and about three times stronger.",
           show: { label: "Two motors on one supply", make: () => twin(false) } },
       ],
@@ -169,8 +187,8 @@ export const module8: Module = {
         { p: "Four switches can do that. Put the motor in the middle, two switches on the left and two on the right. Drawn on paper, it looks like the letter H, so it's called an **H-bridge**." },
         { demo: { label: "An H-bridge from four switches", tip: "Close SW1 and SW4. Then open both, and close SW3 and SW2.", make: () => bridge([]), readouts: s => [{ label: "Through the motor", value: s.short ? "short circuit" : `${(s.amps.get("M1") ?? 0) < -1e-4 ? "← " : (s.amps.get("M1") ?? 0) > 1e-4 ? "→ " : ""}${fmt.amps(s.amps.get("M1") ?? 0)}` }] } },
         { p: "Top left with bottom right: current flows to the right. Top right with bottom left: it flows to the left. Both bottom switches closed: the motor is shorted onto itself, and its back-EMF brakes it hard. All open: it rolls out." },
-        { warn: "Never close both switches on the **same side**. That joins + straight to ground, called **shoot-through**. A driver chip makes this impossible, and that's the main reason to use one instead of building your own." },
-        { p: "The chip takes two signals per motor, **IN1** and **IN2**. One HIGH and one LOW gives a direction, and PWM on one of them sets the speed. **VM** is the supply for the motor, **VCC** the one for its logic. **STBY**, for standby, puts it to sleep when LOW. The flyback diodes are built in." },
+        { warn: "Never close both switches on the **same side**. That joins + straight to ground, called **shoot-through**. Choose a driver with shoot-through protection. Check its control table and switching timing. The motor here acts like a resistor, so the drawing cannot show the difference between braking and rolling freely." },
+        { p: "The chip takes two signals per motor, **IN1** and **IN2**. One HIGH and one LOW gives a direction, and PWM on one of them sets the speed. **VM** is the supply for the motor, **VCC** the one for its logic. **STBY**, for standby, puts it to sleep when LOW. Our example includes paths for the coil current at switch-off. Check the actual driver datasheet." },
       ],
       predict: [
         { ask: "SW1 (top left) and SW4 (bottom right) are closed. Which way does current flow through the motor?", options: ["Left to right", "Right to left", "Not at all"], answer: 0, why: "From + through SW1 into the left side, through the motor, out of the right side, and through SW4 to −.", show: { label: "SW1 and SW4 closed", make: () => bridge(["SW1", "SW4"]) } },
@@ -198,7 +216,7 @@ export const module8: Module = {
       id: "steering", title: "Speed and steering with two motors", minutes: 13,
       board: "The version with tracks has no steering at all. It turns the way a tank does, by running one side slower.",
       read: [
-        { p: "Speed is easy now: PWM on the driver's input. At 50% the motor gets half the average voltage, so about half the speed. For motors, use a frequency around **20 kHz**. That's above what people can hear. At 1 kHz the motors would whistle." },
+        { p: "Speed is easy now: PWM on the driver's input. If the driver switches between full voltage and zero, 50% duty gives half the average voltage. Speed depends on load and how the driver handles the off time. Check its PWM mode and frequency range. Around **20 kHz** can reduce audible whine." },
         { p: "Very low duty cycles don't move the car, because friction wins. Many programs start at 20 or 30% and stretch the rest of the range over the joystick." },
         { figure: "mixing" },
         { p: "Your thumb gives two numbers, forward and right. The car needs two others, left and right motor. Converting them is called **mixing**, and it's two lines of code: left = forward + right, right = forward − right." },
@@ -234,7 +252,7 @@ export const module8: Module = {
         { p: "It has three wires: ground, + and signal. The signal is a pulse that repeats 50 times a second. Its **length** sets the angle: 1.5 ms is the middle, about 1 ms is one way and about 2 ms the other." },
         { figure: "servo" },
         { p: "That's PWM again, but read differently. The servo doesn't care about the average, only about the length. Around the middle, 10 µs moves the arm by about one degree." },
-        { p: "Servos are thirsty. While moving, a small one draws 200 mA, and up to 700 mA when it pushes against something. So it runs from **5 V, never from the ESP32's 3.3 V**. A 3.3 V signal is enough, as long as the grounds are joined." },
+        { p: "Servos are thirsty. While moving, a small one draws 200 mA, and up to 700 mA when it pushes against something. So it runs from **5 V, never from the ESP32's 3.3 V**. Our servo accepts a 3.3 V control signal and needs a shared ground. Check the input limits for your servo." },
         { p: "Never let it push against a stop. It will hum, draw full current, and strip its gears. If your steering can only turn 20° each way, limit it to 20° in code." },
       ],
       predict: [
@@ -251,26 +269,26 @@ export const module8: Module = {
       debug: {
         kind: "nets", title: "Twitching wheels", goal: "The servo twitches, and the ESP32 restarts every time it moves. **Three** things are wrong.",
         parts: servoParts, nets: ["5V", "3V3", "GND", "STEER"], start: wire({ U1: "GPIO15=STEER 3V3=3V3 GND=GND", M3: "signal=STEER +=3V3", C1: "1=3V3 2=GND" }),
-        checks: [{ label: "The servo runs from 5V", test: c => c.net("M3.+") === "5V" }, { label: "Servo and ESP32 share ground", test: c => c.joined("M3.−", "U1.GND") && c.net("U1.GND") === "GND" }, { label: "The signal arrives", test: c => c.joined("U1.GPIO15", "M3.signal") && !["5V", "3V3", "GND"].includes(c.net("M3.signal")!) }, { label: "The big capacitor sits on the servo's supply", test: c => c.between("capacitor", "5V", "GND").length === 1 }],
+        checks: [{ label: "5V for the servo and 3V3 for the ESP32", test: c => c.is({ "M3.+": "5V", "U1.3V3": "3V3" }) }, { label: "Servo and ESP32 share ground", test: c => c.joined("M3.−", "U1.GND") && c.net("U1.GND") === "GND" }, { label: "The signal arrives", test: c => c.joined("U1.GPIO15", "M3.signal") && !["5V", "3V3", "GND"].includes(c.net("M3.signal")!) }, { label: "The big capacitor sits on the servo's supply", test: c => c.between("capacitor", "5V", "GND").length === 1 }],
         hints: ["Read the note on the servo. And what does a signal need besides its own wire?", "+ goes to 5V. − goes to GND, or the signal has nothing to be measured against. And C1 moves to 5V."],
         solution: wire({ U1: "GPIO15=STEER 3V3=3V3 GND=GND", M3: "signal=STEER +=5V −=GND", C1: "1=5V 2=GND" }),
         after: "“Voltage is a difference” strikes again. Without a shared ground, a signal means nothing.",
       },
-      recap: ["Pulse length sets the angle: 1.5 ms is the middle.", "5 V supply, 3.3 V signal, shared ground.", "Trim the middle and limit the ends in code."],
+      recap: ["Pulse length sets the angle: 1.5 ms is the middle.", "Our servo takes 5 V power and a 3.3 V signal with shared ground.", "Trim the middle and limit the ends in code."],
       book: [{ section: "15.4", title: "RC Servos" }],
     },
     {
       id: "car-power", title: "Powering the car", minutes: 15,
-      board: "Two 18650 cells can deliver more than 20 amps into a short circuit. Everything between them and the electronics is there to prevent that, or to survive it.",
+      board: "A shorted pack can deliver enough current to start a fire. We will look inside a protected pack in the simulator only.",
       read: [
         { p: "Two lithium cells in series give **7.4 V**, and 8.4 V when full. Engineers call that **2S**. It's enough for strong motors, and too much for the ESP32, so the voltage has to come down." },
         { figure: "carpower" },
-        { p: "**The fuse** comes first, as close to the cells as possible. If anything after it shorts, a thin wire inside melts and opens the circuit. A fuse protects the wiring from the battery, so whatever lies before it is unprotected. Keep that piece very short." },
-        { p: "**The protection board** watches each cell. That's why it has a third wire, BM, to the point between the two cells. It cuts off before a cell runs too low, gets too full, or delivers too much current. It does that by opening the **ground side**, between B− and P−." },
-        { warn: "So every ground in the car must go to **P−**, never to B−. One wire on B− goes around the protection, and it can never switch anything off again." },
+        { p: "**The fuse** comes first, as close to the cells as possible. A properly rated fuse opens under sustained excess current to protect the wiring. It cannot protect wiring before it or every fault at the midpoint between cells." },
+        { p: "**The protection board** watches each cell. That's why it has a third wire, BM, to the point between the two cells. It cuts off before a cell runs too low, gets too full, or delivers too much current. This example does that by opening the **ground side**, between B− and P−." },
+        { warn: "So every ground in the car must go to **P−**, never to B−. A return to B− can bypass this protection. The internal connections are shown for study only." },
         { p: "**The switch.** A tiny slide switch can't carry motor current. So it only controls a **P-type MOSFET** in the + line. A 100 kΩ resistor from gate to source keeps it off. The switch pulls the gate to ground, and the car wakes up." },
-        { p: "**The step-down** is a switching regulator. From 7.4 V it makes 5 V for the ESP32 board, the motor driver and the servo, and wastes little. Set it to 5.0 V with a multimeter **before** you connect anything to it." },
-        { p: "To charge, take the cells out and use a proper charger. And never plug in USB while the cells are in, unless your board is made for having both." },
+        { p: "**The step-down** is a switching regulator. From 7.4 V it makes 5 V for the ESP32 board, the motor driver and the servo, with a shared ground. Use a development board rated for a 5 V input. A bare ESP32-S3 module needs 3.3 V. Verify the converter output before attaching loads." },
+        { warn: "Use a manufacturer-assembled, protected 2S pack and its specified charger. Keep the pack sealed. Never handle loose cells or wire the internal taps yourself. Disconnect the pack before using USB unless the board supports both sources." },
       ],
       predict: [
         { ask: "Two full cells are in series, each at 4.2 V. What reaches the step-down?", options: ["4.2 V", "8.4 V", "2.1 V"], answer: 1, why: "In series, voltages add. Their capacity in mAh stays that of one cell.", show: { label: "Two cells in series", tip: "Measure one cell, then both.", make: () => board(4, 4, [part("battery", "0,3 0,2", 4.2), part("battery", "0,2 0,1", 4.2), wires("0,1 0,0 3,0 3,1"), part("resistor", "3,1 3,2", 1000, { id: "Load" }), wires("3,2 3,3 0,3")], { gnd: [0, 3] }), meter: { red: [0, 1], black: [0, 3] } } },
@@ -278,10 +296,10 @@ export const module8: Module = {
           show: { label: "A tiny switch controls the big current", tip: "Tap the switch.", make: () => board(4, 4, [part("battery", "0,2 0,1", 7.4, { name: "7.4 V" }), wires("0,1 0,0 1,0"), part("pmos", "1,0 3,0"), wires("3,0 3,1"), part("lamp", "3,1 3,2", 120, { name: "The car", rated: 0.45 }), wires("3,2 3,3 0,3 0,2"), wires("1,0 1,1"), part("resistor", "1,1 2,1", 100000), wires("2,0 2,1"), part("switch", "2,1 2,2"), wires("2,2 2,3")], { gnd: [0, 3] }), readouts: s => [{ label: "Through the switch", value: fmt.amps(s.amps.get("SW1")!) }, { label: "To the car", value: fmt.amps(s.amps.get("LA1")!) }] } },
       ],
       build: {
-        kind: "nets", title: "Wire the car", goal: "Connect everything from the cells to the 5 V loads. Take it in the order the current flows, and think about where each **ground** belongs.",
+        kind: "nets", title: "Wire the car", goal: "In this model only, trace the internal pack connections and connect the 5 V loads. Take it in the order the current flows, and think about where each **ground** belongs.",
         parts: carParts, nets: carNets, start: { nets: {}, values: {} }, checks: carChecks,
         hints: ["Start at the cells: + goes through the fuse to B+, the middle to BM, and − to B−. What comes out of the protection board are P+ and P−.", "CELL+ → fuse → FUSED → B+. P+ is PACK+ and P− is GND. Q1: S on PACK+, D on SWITCHED, G on GATE. R1 from GATE to PACK+, SW1 from GATE to GND. The step-down takes SWITCHED and GND, and gives 5V."],
-        solution: carDone, after: "This is a complete, safe power supply for a small vehicle. Drones, scooters and robots all start with the same chain: fuse, protection, switch, step-down.",
+        solution: carDone, after: "You traced the protection, switch and converter. The simulation cannot check pack safety, component ratings or maximum motor current. Use the specified protected pack and have the design reviewed.",
       },
       debug: {
         kind: "nets", title: "It never turns off", goal: "This car stays on whatever the switch does. Worse, one mistake lets the cells run completely flat. Find **three** faults.",
@@ -289,7 +307,7 @@ export const module8: Module = {
         hints: ["What should pull the gate, and towards which side, when the switch is open? And follow every ground.", "R1 pulls the gate to ground, so the MOSFET is always on: move its end to PACK+. The step-down's IN− goes around the protection: move it to GND. And BM must see the point between the cells: MIDDLE."],
         solution: carDone, after: "The B− mistake is easy to make and hard to notice, because the car drives perfectly. Until the day it's left switched on, and the cells are ruined.",
       },
-      recap: ["Fuse first, right at the cells.", "Every ground to P−, never to B−.", "A small switch and a P-type MOSFET carry the big current."],
+      recap: ["Fuse first, right at the cells.", "Every ground to P−, never to B−.", "The small switch controls the P-type MOSFET, which carries the motor current."],
       book: [{ section: "3.9", title: "Fuses and Circuit Breakers" }, { section: "3.2", title: "Batteries" }, { section: "11.8", title: "Switching Regulator Supplies (Switchers)" }],
     },
   ],

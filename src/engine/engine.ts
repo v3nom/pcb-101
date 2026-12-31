@@ -393,6 +393,14 @@ export class Live {
   }
   /** Swap in a changed board, keeping the charge in its capacitors. */
   change(b: Board, meter: Meter | null = this.meter) {
+    const power = b.time?.restartOnClose;
+    if (power && b.parts.some(p => p.id === power && p.closed) &&
+        !this.board.parts.some(p => p.id === power && p.closed)) {
+      this.board = b;
+      this.meter = meter;
+      this.restart();
+      return;
+    }
     const m = this.l && "run" in this.l ? this.l.run!.memory() : undefined;
     this.board = b; this.meter = meter;
     this.start(m);

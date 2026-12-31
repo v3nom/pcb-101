@@ -13,7 +13,10 @@ export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): {
   const [, draw] = useState(0);
   if (alive) {
     if (!live.current) live.current = new Live(b, meter);
-    else if (live.current.board !== b) live.current.change(b, meter);
+    else if (live.current.board !== b) {
+      live.current.change(b, meter);
+      if (live.current.t === 0) trace.current = { t: 0, rows: [] };
+    }
   } else live.current = null;
   const at = useRef(meter);
   if (live.current && at.current !== meter) live.current.change(b, meter);

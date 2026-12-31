@@ -65,20 +65,34 @@ function Bits({ rows, label, note }: { rows: [string, string, string][]; label: 
   );
 }
 
+/** Four samples per clock. Change SDA during SCL low, with a start and a stop around the byte and ACK. */
+export function i2cWrite(address: number) {
+  const bits = address.toString(2).padStart(7, "0") + "00";
+  return {
+    sda: "1100" + [...bits].map(b => b.repeat(4)).join("") + "00011",
+    scl: "1110" + "0110".repeat(bits.length) + "00111",
+  };
+}
+const addressWrite = i2cWrite(0x6a);
+
 const FIGURES = {
+  chargeRate: () => <Flow label="Example charge rate" steps={[
+    ["Regulated CC/CV charger", "Constant current, then constant voltage", "#d5f3e2"],
+    ["500 mA → 250 mAh", "Only if the cell allows this current", "#ffe9b0"],
+  ]} />,
   symbols: () => <Symbols list={SYMBOLS} />,
   symbols2: () => <Symbols list={SYMBOLS2} />,
   schematic: () => <Schematic />,
   usbc: () => (
-    <figure class="schematic"><svg viewBox="0 0 340 170" role="img" aria-label="USB-C socket with CC1 and CC2 each going through their own 5.1 kilohm resistor to ground">
-      <rect x="14" y="22" width="112" height="126" rx="26" fill="#e3e6ee" stroke={INK} stroke-width="3" /><rect x="34" y="42" width="72" height="86" rx="16" fill="#fff" stroke={INK} stroke-width="2" />
+    <figure class="schematic"><svg viewBox="0 0 340 170" role="img" aria-label="Simplified USB-C socket with CC1 and CC2 each going through their own 5.1 kilohm resistor to ground">
+      <rect x="14" y="22" width="112" height="138" rx="26" fill="#e3e6ee" stroke={INK} stroke-width="3" /><rect x="34" y="42" width="72" height="86" rx="16" fill="#fff" stroke={INK} stroke-width="2" />
       <T x={70} y={90} mid b>USB-C</T>
-      {[["VBUS (5 V)", 40, "#ff5d4d"], ["CC1", 66, "#e8a90c"], ["CC2", 92, "#e8a90c"], ["D+ and D−", 118, "#3d7ff0"], ["GND", 142, INK]].map(([t, y, c]) => <g key={t as string}><path d={`M126 ${y}H${t === "CC1" || t === "CC2" ? 200 : 236}`} stroke={c as string} stroke-width="4" /><T x={t === "CC1" || t === "CC2" ? 134 : 242} y={(y as number) + (t === "CC1" || t === "CC2" ? -5 : 5)}>{t as string}</T></g>)}
+      {[["VBUS (5 V)", 40, "#ff5d4d"], ["CC1", 66, "#e8a90c"], ["CC2", 92, "#e8a90c"], ["D+", 113, "#3d7ff0"], ["D−", 132, "#3d7ff0"], ["GND", 150, INK]].map(([t, y, c]) => <g key={t as string}><path d={`M126 ${y}H${t === "CC1" || t === "CC2" ? 200 : 236}`} stroke={c as string} stroke-width="4" /><T x={t === "CC1" || t === "CC2" ? 134 : 242} y={(y as number) + (t === "CC1" || t === "CC2" ? -5 : 5)}>{t as string}</T></g>)}
       {[66, 92].map(y => <g key={y}><rect x="200" y={y - 8} width="50" height="16" rx="4" fill="#f3d6a2" stroke={INK} stroke-width="2" /><path d={`M250 ${y}H282v6m-9 0h18m-14 5h10`} stroke={INK} stroke-width="2.5" fill="none" /><T x={225} y={y + 5} mid>5.1 k</T></g>)}
     </svg></figure>
   ),
   i2c: () => <Bits label="I2C: a start, seven address bits, a read or write bit and an acknowledge" note="Start, then the address 1101010, then 0 for “write”, then the sensor pulls SDA low to say “I'm here”"
-    rows={[["SDA", "1100110000110011000000001111", "#ff5d4d"], ["SCL", "1111010101010101010101010111", "#3d8bfd"]]} />,
+    rows={[["SDA", addressWrite.sda, "#ff5d4d"], ["SCL", addressWrite.scl, "#3d8bfd"]]} />,
   spi: () => <Bits label="SPI: chip select goes low, then one data bit per clock tick" note="CS goes LOW to pick the screen, then one bit is sent per clock tick"
     rows={[["CS", "110000000000000000000011", "#1f9d6b"], ["SCLK", "000010101010101010100000", "#3d8bfd"], ["MOSI", "000110011110000110010000", "#ff5d4d"]]} />,
   servo: () => <Bits label="Servo pulses of 1, 1.5 and 2 milliseconds, repeated every 20 milliseconds" note="Pulse width sets the angle. A new pulse comes every 20 ms (gaps shortened here)."
@@ -93,9 +107,9 @@ const FIGURES = {
       {[["GPIO1 to 10", "Can measure voltage, always"], ["GPIO11 to 20", "Can measure voltage, but not reliably with Wi-Fi on"], ["GPIO19, 20", "USB data"], ["GPIO0, 3, 45, 46", "Read at start-up. Avoid, or be careful"], ["GPIO26 to 32", "Used by the chip's own memory"], ["GPIO35 to 37", "Used by extra memory on some modules"], ["All others", "Free for anything digital"]].map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}
     </tbody></table></div>
   ),
-  power: () => <Flow label="Power through the gadget" steps={[["USB-C", "5 V when plugged in", "#ffd9d3"], ["Charger", "fills the cell gently", "#ffe9b0"], ["Lithium cell", "3 to 4.2 V", "#ffe9b0"], ["Power path", "picks USB or battery", "#e3f3ff"], ["Regulator", "steady 3.3 V", "#d5f3e2"], ["Everything else", "ESP32, screen, sensors", "#ece6ff"]]} />,
+  power: () => <Flow label="Power through the gadget" steps={[["USB-C", "5 V to charger and power path", "#ffd9d3"], ["Charger", "fills the cell gently", "#ffe9b0"], ["Lithium cell", "3 to 4.2 V", "#ffe9b0"], ["Power path", "picks USB or battery", "#e3f3ff"], ["Regulator", "3.3 V above dropout", "#d5f3e2"], ["Everything else", "ESP32, screen, sensors", "#ece6ff"]]} />,
   blocks: () => <Flow label="Blocks of the gadget" steps={[["Power", "USB-C, charger, cell, regulator", "#ffd9d3"], ["ESP32-S3", "runs the program", "#d5f3e2"], ["Motion sensor", "I²C, two wires", "#e3f3ff"], ["Screen", "SPI, five wires", "#ece6ff"], ["Microphone", "I²S, three wires", "#ffe9b0"], ["Knob, buttons, light, buzzer", "one pin each", "#ffdfc2"]]} />,
-  carpower: () => <Flow label="Power through the car" steps={[["Two cells", "7.4 V, 8.4 V when full", "#ffe9b0"], ["Fuse", "opens if something shorts", "#ffd9d3"], ["Protection board", "stops over-discharge", "#ffd9d3"], ["P-MOSFET switch", "a tiny switch controls it", "#e3f3ff"], ["Step-down", "makes 5 V", "#d5f3e2"], ["ESP32, motor driver, servo", "", "#ece6ff"]]} />,
+  carpower: () => <Flow label="Power through the car" steps={[["Protected 2S pack", "Inside: two cells, 8.4 V full", "#ffe9b0"], ["Internal fuse", "protects against excess current", "#ffd9d3"], ["Internal protection", "guards each cell", "#ffd9d3"], ["P-MOSFET switch", "a tiny switch controls it", "#e3f3ff"], ["Step-down", "makes 5 V", "#d5f3e2"], ["ESP32 board, driver, servo", "5 V board input only", "#ece6ff"]]} />,
   stack: () => (
     <figure class="schematic"><svg viewBox="0 0 340 190" role="img" aria-label="Cross-section of a two-layer board: solder mask, front copper, fibreglass core, back copper, solder mask, with a via through it">
       {[["Solder mask", 34, 10, "#7fd0ae"], ["Front copper", 44, 14, "#e4483b"], ["Fibreglass, 1.5 mm", 58, 62, "#f2e3b8"], ["Back copper", 120, 14, "#3d7ff0"], ["Solder mask", 134, 10, "#7fd0ae"]].map(([t, y, h, c], i) => <g key={i}><rect x="10" y={y as number} width="190" height={h as number} fill={c as string} /><T x={212} y={(y as number) + (h as number) / 2 + 5}>{t as string}</T></g>)}

@@ -48,7 +48,7 @@ export function ExerciseView(p: { ex: Exercise; id: string; symbols: boolean; on
 function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: string; symbols: boolean; onSolved(): void }) {
   const fresh = (): Board => {
     const draft = store.get().drafts[id];
-    const ok = Array.isArray(draft) && ex.start.parts.filter(p => p.locked).every(p => draft.some(q => q.id === p.id && q.type === p.type));
+    const ok = Array.isArray(draft) && ex.start.parts.filter(p => p.locked).every(p => draft.some(q => q.id === p.id && q.type === p.type && (!p.fixed || q.value === p.value)));
     return ok ? { ...ex.start, parts: draft } : ex.start;
   };
   const [b, setB] = useState<Board>(fresh);

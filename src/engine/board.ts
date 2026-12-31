@@ -45,7 +45,12 @@ export interface Board {
   /** Watts a resistor can take before it overheats. */
   rating?: number;
   /** For circuits that change over time: seconds per step, and simulated seconds per real second. */
-  time?: { dt: number; speed: number };
+  time?: {
+    dt: number;
+    speed: number;
+    /** Replay from empty when this switch closes. */
+    restartOnClose?: string;
+  };
 }
 
 export const key = (p: Pt) => `${p[0]},${p[1]}`;

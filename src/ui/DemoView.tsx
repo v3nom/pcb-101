@@ -74,8 +74,12 @@ const EMPTY = board(2, 2, []);
 export function DemoView({ demo, symbols, frozen, vals: outer, onVals }: { demo: Demo; symbols: boolean; frozen?: boolean; vals?: Record<string, number>; onVals?(v: Record<string, number>): void }) {
   const [id] = useState(() => `demo${++serial}`);
   const [inner, setInner] = useState<Record<string, number>>(() => Object.fromEntries((demo.controls ?? []).map(c => [c.id, c.start])));
-  const vals = outer ?? inner, setVals = (k: string, x: number) => { const n = { ...vals, [k]: x }; (onVals ?? setInner)(n); };
   const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const vals = outer ?? inner;
+  const setVals = (k: string, x: number) => {
+    if (demo.resetOnChoice) setClosed({});
+    (onVals ?? setInner)({ ...vals, [k]: x });
+  };
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [meter, setMeter] = useState<Meter | null>(demo.meter ?? null);
   const [probe, setProbe] = useState<"red" | "black">("red");

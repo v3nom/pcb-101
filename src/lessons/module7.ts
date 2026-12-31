@@ -1,6 +1,6 @@
 import { board, part, wires, type Board } from "../engine/board";
 import * as fmt from "../ui/format";
-import { track, via, type PcbExercise, type PcbPart, type PcbState } from "../pcb";
+import { track, via, type PcbCtx, type PcbExercise, type PcbPart, type PcbState } from "../pcb";
 import { between, type Ctx, type Demo, type Module } from "./types";
 
 const lock = { locked: true, fixed: true };
@@ -46,7 +46,7 @@ const crossDone: PcbState = {
   at: crossAt, vias: [via("SDA", 3, 1), via("SDA", 12, 7)],
   tracks: [track("SCL", 0, "1,4 14,4"), track("SDA", 0, "1,1 3,1"), track("SDA", 1, "3,1 5,1 11,7 12,7"), track("SDA", 0, "12,7 14,7"), track("MOTION", 0, "1,7 3,9 14,9 15,8 15,2 14,1")],
 };
-const cross = { kind: "pcb" as const, cols: 17, rows: 11, parts: crossParts, can: { route: true, back: true }, checks: [...done, { label: "At most 4 vias", test: (c: { s: PcbState }) => c.s.vias.length <= 4 }] };
+const cross = { kind: "pcb" as const, cols: 17, rows: 11, parts: crossParts, can: { route: true, back: true }, checks: [...done, { label: "A connection uses the back between vias", test: (c: PcbCtx) => c.usesBack() }, { label: "At most 4 vias", test: (c: { s: PcbState }) => c.s.vias.length <= 4 }] };
 
 // ---- Power, ground, antenna ----
 const planeParts: PcbPart[] = [
@@ -63,7 +63,7 @@ const five = [track("5V", 0, "1,13 1,9", true), track("5V", 0, "1,11 5,11", true
 const planeDone: PcbState = { at: planeAt, tracks: [...five, track("3V3", 0, "2,7 2,6 3,5 5,5 6,4", true), track("3V3", 0, "6,4 9,4", true), ...stubs, track("GND", 0, "4,4 4,3")], vias: [...drops, via("GND", 4, 3)] };
 const plane = {
   kind: "pcb" as const, cols: 20, rows: 16, parts: planeParts, can: { route: true, wide: true }, plane: true, keepout: { x: 9, y: 0, w: 10, h: 3, label: "Antenna: no copper" },
-  checks: [...done, { label: "5V and 3V3 are wide all the way", test: (c: { wide(n: string): boolean }) => c.wide("5V") && c.wide("3V3") }, { label: "No copper near the antenna", test: (c: { keepoutClear(): boolean; s: PcbState }) => c.s.tracks.length > 0 && c.keepoutClear() }],
+  checks: [...done, { label: "Every GND pad reaches a ground via within two steps", test: (c: PcbCtx) => c.groundReturns(2) }, { label: "5V and 3V3 are wide all the way", test: (c: { wide(n: string): boolean }) => c.wide("5V") && c.wide("3V3") }, { label: "No copper near the antenna", test: (c: { keepoutClear(): boolean; s: PcbState }) => c.s.tracks.length > 0 && c.keepoutClear() }],
 };
 
 // ---- Factory rules ----
@@ -77,8 +77,10 @@ const rules: Demo = {
   readouts: (_s, _b, v) => [{ label: "Your track warms by", value: `${warm(1, v.w) >= 40 ? "over 40" : warm(1, v.w).toFixed(1)} °C` }],
 };
 const bench = (bridge: boolean): Board => board(5, 4, [
-  part("battery", "0,2 0,1", 5, { ...lock, name: "5 V" }), w("0,1 0,0"), part("resistor", "0,0 1,0", 22, { ...lock, id: "Limit" }), w("0,2 0,3 4,3"),
-  part("ldo", "1,0 3,0", 0.25, lock), wires("2,0 2,3"), wires("3,0 4,0"), wires("3,0 3,1"), part("capacitor", "3,1 3,2", 1e-5, lock), wires("3,2 3,3"), part("resistor", "4,0 4,1", 330, { ...lock, id: "Board" }), wires("4,1 4,3"),
+  part("battery", "0,2 0,1", 3.3, { ...lock, name: "3.3 V" }), w("0,1 0,0"),
+  part("resistor", "0,0 1,0", 33, { ...lock, id: "Limit" }), w("1,0 4,0"), w("0,2 0,3 4,3"),
+  w("2,1 2,3"), w("3,0 3,1"), part("capacitor", "3,1 3,2", 1e-5, lock), w("3,2 3,3"),
+  part("resistor", "4,0 4,1", 2200, { ...lock, id: "Board" }), w("4,1 4,3"),
   bridge ? wires("2,1 3,1") : [],
 ], { gnd: [0, 3], rating: 2, time: { dt: 1e-4, speed: 0.05 } });
 
@@ -130,7 +132,7 @@ export const module7: Module = {
         checks: [antenna, socket, { label: "C2 is within 2 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 2 }, { label: "C1 is within 3 dots of the regulator's IN", test: c => c.apart(["C1", "1"], ["U2", "IN"]) <= 3 }, nothing],
         hints: ["Big things first: the ESP32 at the top, the socket at an edge. Then the small ones around them.", "ESP32 at the top right, its 3V3 pin facing left, with C2 just left of it. USB at the bottom left, the regulator above it, and C1 in between."],
         solution: placed, after: "Look at the dashed lines: power comes in at the bottom left and flows up to the ESP32. Now routing will be easy." },
-      debug: { kind: "pcb", title: "Bad reception, odd readings", goal: "This layout connects to Wi-Fi only from one metre away, and the motion sensor drifts as the board warms up. Move **two** parts.", cols: 20, rows: 16, parts: placeParts, can: { move: true }, start: at("U1@8,5 J1@1,13 U2@1,8 C1@1,11 C2@4,8 U3@4,4"),
+      debug: { kind: "pcb", title: "Bad reception, odd readings", goal: "This layout connects to Wi-Fi only from one metre away, and the motion sensor drifts as the board warms up. Move the module, its capacitor and the sensor.", cols: 20, rows: 16, parts: placeParts, can: { move: true }, start: at("U1@8,5 J1@1,13 U2@1,8 C1@1,11 C2@4,8 U3@4,4"),
         checks: [antenna, socket, { label: "The motion sensor is at least 8 dots from the regulator", test: c => c.apart(["U3", "VDD"], ["U2", "OUT"]) >= 8 }, { label: "C2 stays within 3 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 3 }, nothing],
         hints: ["What does the antenna need? And what's warm on this board?", "Move the ESP32 to the top edge, and take C2 along with it. Then put the sensor in the bottom right corner."],
         solution: placed, after: "Neither problem is visible in the schematic, and no rule check finds them. Placement is where experience shows, and now you have some." },
@@ -152,7 +154,7 @@ export const module7: Module = {
         { ask: "A red track on the front crosses a blue one on the back. Are they connected?", options: ["Yes", "No, there's fibreglass between them"], answer: 1, why: "They pass each other, 1.5 mm apart. Only a via would join them.", figure: "stack" },
         { ask: "How do you connect a part on the front to a track on the back?", options: ["With a via", "It happens by itself", "By soldering a wire"], answer: 0, why: "A small part's pads exist only on its own side. A short piece of track leads to a via, and the via goes through.", figure: "stack" },
       ],
-      build: { ...cross, title: "Untangle three lines", goal: "The pins on the right are in the **opposite order**. Connect all three nets. Use both layers, and at most 4 vias.", start: { at: crossAt, tracks: [], vias: [] },
+      build: { ...cross, title: "Untangle three lines", goal: "The pins on the right are in the **opposite order**. Connect all three nets. Route at least one connection through the back layer. Use at most 4 vias.", start: { at: crossAt, tracks: [], vias: [] },
         hints: ["Draw SCL straight across the front. Now one of the others has to pass under it, and the third can go around.", "SDA: a short track to the right, switch to Back, diagonally down under SCL, end in free space, switch to Front, and on to the pad. MOTION: go around the bottom and up on the far right."],
         solution: crossDone, after: "One line straight, one under, one around. Any order of pins can be solved this way." },
       debug: { ...cross, title: "Almost finished", goal: "This board looks complete, but the software reports **two** problems: a short on the back, and a connection that's missing in plain sight.",
@@ -177,10 +179,10 @@ export const module7: Module = {
       ],
       predict: [
         { ask: "Why is a full ground plane better than a ground track?", options: ["It looks more professional", "Everything reaches ground by a short, wide way", "It makes the board lighter"], answer: 1, why: "Less resistance, less noise, and heat spreads better. It's also less work: one via per pad instead of a maze.", figure: "antenna" },
-        { ask: "A 3V3 track is 0.15 mm wide and feeds the ESP32's 300 mA bursts. What's the risk?", options: ["None", "The voltage dips at every burst", "It's too heavy"], answer: 1, why: "A thin track is a small resistor in series with the chip. By Ohm's law, it drops voltage exactly when the chip needs it most, and the ESP32 resets.",
+        { ask: "A 3V3 track is 0.15 mm wide and feeds the ESP32's 300 mA bursts. What's the risk?", options: ["None", "The voltage dips at every burst", "It's too heavy"], answer: 1, why: "A thin track is a small resistor in series with the chip. By Ohm's law, it drops voltage exactly when the chip needs it most, leaving less margin. Here the chip still gets about 3.20 V. A further dip could reset it.",
           show: { label: "A thin track is a resistor", controls: [{ kind: "choice", id: "w", label: "Track, 10 cm long", options: ["0.15 mm", "0.6 mm"], start: 0 }], make: v => board(4, 4, [part("battery", "0,2 0,1", 3.3, { name: "3.3 V" }), wires("0,1 0,0 1,0"), part("resistor", "1,0 2,0", [0.33, 0.082][v.w], { id: "Track" }), wires("2,0 3,0 3,1"), part("resistor", "3,1 3,2", 11, { id: "ESP32" }), wires("3,2 3,3 0,3 0,2")], { gnd: [0, 3], rating: 2 }), readouts: s => [{ label: "ESP32 gets", value: fmt.volts(s.volts.get("3,1") ?? 0) }] } },
       ],
-      build: { ...plane, title: "Power the ESP32", goal: "The blue back is all ground. Lead **5V** and **3V3** with **wide** tracks. Give each GND pad a short track and a via. Stay out of the antenna area.", start: { at: planeAt, tracks: [], vias: [] },
+      build: { ...plane, title: "Power the ESP32", goal: "The blue back is all ground. Lead **5V** and **3V3** with **wide** tracks. Connect each GND pad to a ground via within **two grid steps**. Stay out of the antenna area.", start: { at: planeAt, tracks: [], vias: [] },
         hints: ["Tap Thin to switch to Wide for 5V and 3V3. For a GND pad: draw one or two dots away from it, then tap “End with a via”.", "5V: from USB straight up to the regulator, with a branch to C1. 3V3: from the regulator's OUT to C2 and on to the ESP32. Then six GND pads with a via each."],
         solution: planeDone, after: "Look how little ground work was left. That's the ground plane doing its job." },
       debug: { ...plane, title: "Resets when Wi-Fi starts", goal: "This board restarts whenever the radio switches on, and its range is poor. Three things are wrong with its **3V3 track** and **one capacitor**.",
@@ -201,12 +203,12 @@ export const module7: Module = {
         { h: "Your way through KiCad" },
         { p: "**1.** Draw the schematic, block by block. **2.** Give every part a footprint. **3.** Run ERC. **4.** Move everything to the board and draw the outline. **5.** Place, edges and antenna first. **6.** Route power, then signals. **7.** Fill the ground zones. **8.** Run DRC. **9.** Export and order." },
         { h: "The first power-up" },
-        { warn: "Never plug the battery in first. Start without it. Measure with the multimeter between 3V3 and ground, and between 5V and ground: neither may beep. Then use a supply with a **current limit** of about 100 mA. Check the 3.3 V before you do anything else. Feel for hot parts. Only then connect USB, and the battery last, after you've checked its polarity." },
+        { warn: "With all power disconnected, check for persistent low resistance from each supply to ground. A brief beep can be capacitors charging. Leave USB and the battery disconnected and hold EN LOW. Use one bench supply at the intended input with a **current limit** suitable for the disabled board. Verify the rails. If voltage stays low at the limit, switch off and check for shorts or excess load. Disconnect the bench supply before trying USB. Check battery polarity before connecting it last." },
         { p: "And have someone experienced look over your charging circuit before you build it. That's normal practice, not a sign of weakness, and this gadget is for children." },
       ],
       predict: [
-        { ask: "You power a new board from a supply limited to 100 mA. It shows 0.4 V instead of 5 V, at exactly 100 mA. What does that mean?", options: ["The supply is broken", "Something on the board is shorted", "The board needs more current"], answer: 1, why: "The supply gives all it's allowed to, and the voltage still collapses. The limit just saved your board.",
-          show: { label: "A supply with a limit, and a short", make: () => board(4, 4, [part("battery", "0,2 0,1", 5, { name: "5 V" }), wires("0,1 0,0"), part("resistor", "0,0 1,0", 46, { id: "Limit" }), wires("1,0 3,0 3,1"), part("resistor", "3,1 3,2", 4, { id: "Short" }), wires("3,2 3,3 0,3 0,2")], { gnd: [0, 3], rating: 2 }), readouts: s => [{ label: "Board gets", value: fmt.volts(s.volts.get("3,1") ?? 0) }, { label: "Current", value: fmt.amps(s.amps.get("BT1")!) }] } },
+        { ask: "You power a new board from a supply limited to 100 mA. It shows 0.4 V instead of 5 V, at exactly 100 mA. What does that mean?", options: ["The supply is broken", "The supply is limiting current", "It is safe to increase the limit"], answer: 1, why: "Charging capacitors can briefly draw extra current. If the voltage stays low, switch off and investigate a possible short or overload. This drawing uses a series resistor to reproduce one reading.",
+          show: { label: "One example with a 46 Ω series resistor", make: () => board(4, 4, [part("battery", "0,2 0,1", 5, { name: "5 V" }), wires("0,1 0,0"), part("resistor", "0,0 1,0", 46, { id: "Limit" }), wires("1,0 3,0 3,1"), part("resistor", "3,1 3,2", 4, { id: "Short" }), wires("3,2 3,3 0,3 0,2")], { gnd: [0, 3], rating: 2 }), readouts: s => [{ label: "Board gets", value: fmt.volts(s.volts.get("3,1") ?? 0) }, { label: "Current", value: fmt.amps(s.amps.get("BT1")!) }] } },
         { ask: "DRC shows no errors. Is the board guaranteed to work?", options: ["Yes", "No, it only checked the rules it knows"], answer: 1, why: "It can't know that the sensor needs 3V3 or that the antenna is badly placed. Rules catch slips. Reviews catch wrong ideas.", figure: "antenna" },
       ],
       build: {
@@ -217,10 +219,10 @@ export const module7: Module = {
         solution: { w: 0.5, g: 0.2, h: 0.3 }, after: "With a bit of reserve everywhere, any factory can make it. Only go to the limits when you have to.",
       },
       debug: {
-        title: "First power-up", goal: "Your first board, on a limited supply. The 3.3 V rail reads **almost nothing**, and the supply gives all it can. Somewhere there's a **solder bridge**. Find it with the voltmeter and remove it.",
+        title: "First power-up", goal: "Here a 33 Ω resistor limits a short on a 3.3 V supply to 100 mA. The board reads **almost nothing** instead of about 3.25 V. Somewhere there's a **solder bridge**. Find it with the voltmeter and remove it.",
         start: bench(true), kit: [{ type: "wire" }], meter: { red: [3, 0], black: [0, 3] },
         checks: [{ label: "The board gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Board"), 3.2, 3.4) }, { label: "The supply gives less than 50 mA", test: (c: Ctx) => c.amps("BT1") > 0.001 && c.amps("BT1") < 0.05 }],
-        hints: ["The rail and ground are at almost the same voltage. Which piece of wire joins the two?", "The middle column is ground, from the regulator's GND leg. A wire goes from there to the 3.3 V side, just under the regulator. Remove it."],
+        hints: ["The rail and ground are at almost the same voltage. Which piece of wire joins the two?", "The middle column runs down to ground. Remove the horizontal wire from there to the top of the capacitor. Remove it."],
         solution: bench(false), after: "Look, measure, think, change one thing, measure again. You'll do exactly this on your real board, and now you know what to expect. Well done. You've gone from a battery and a lamp to a circuit board.",
       },
       recap: ["ERC, then DRC, then your own eyes.", "Print it at full size before you order.", "First power-up: no battery, limited current, meter in hand."],

@@ -16,6 +16,7 @@ export interface Demo {
   label: string;
   tip?: string;
   controls?: (Slider | Choice)[];
+  resetOnChoice?: boolean;
   make?(v: Record<string, number>): Board;
   readouts?(s: Solution, b: Board, v: Record<string, number>): Readout[];
   bars?(s: Solution, b: Board, v: Record<string, number>): Bar[];

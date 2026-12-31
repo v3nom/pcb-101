@@ -1,3 +1,4 @@
+import { bus, gpio, mic, screen, pins, pinNote, pinWiring } from "./gadget";
 import { board, part, wires, type Board, type Part } from "../engine/board";
 import * as fmt from "../ui/format";
 import { wire, type NetPart, type NetsExercise } from "../nets";
@@ -10,6 +11,7 @@ const tune = (x: Omit<TuneExercise, "kind">): TuneExercise => ({ kind: "tune", .
 const two = (id: string, look: NetPart["look"], value?: number, values?: number[], name = ""): NetPart => ({ id, name, look, left: ["1"], right: ["2"], value, values });
 
 // ---- PWM ----
+const LIGHT_HZ = 200;
 const pwmLed = (duty: number, hz: number): Board => board(4, 4, [v33(), w("0,2 0,3 3,3"), part("resistor", "2,1 2,2", 330), part("led", "2,2 2,3")],
   { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 1], kind: "output", level: duty, hertz: hz, fixed: true }], time: { dt: 1 / hz / 40, speed: 60 / hz } });
 const filter = (r: number | null, c: number | null, o: Partial<Part> = {}, duty = 0.5): Board => board(4, 4, [
@@ -30,7 +32,7 @@ const wave = (label: string, tip: string, start: { d: number; f: number }): Demo
   controls: [{ kind: "slider", id: "d", label: "On for", min: 5, max: 95, step: 5, start: start.d, show: v => `${v}% of the time` }, { kind: "slider", id: "f", label: "Pulses per second", min: 20, max: 1000, step: 20, start: start.f, show: fmt.hertz }],
   plot: v => ({ title: "Voltage at the pin", x: { max: 0.05, label: "Time", ticks: [[0, "0"], [0.025, "25 ms"], [0.05, "50 ms"]] }, y: { max: 3.7, ticks: [[0, "0 V"], [3.3, "3.3 V"]] },
     lines: [{ label: "Pin", tone: "blue", pts: square(v.d / 100, v.f, 0.05) }, { label: "Average", tone: "coral", dash: true, pts: [[0, 0.033 * v.d], [0.05, 0.033 * v.d]] }] }),
-  readouts: (_s, _b, v) => [{ label: "Average", value: fmt.volts(0.033 * v.d) }, { label: "Your eye sees", value: v.f < 100 ? "flicker" : "steady light" }],
+  readouts: (_s, _b, v) => [{ label: "Average", value: fmt.volts(0.033 * v.d) }, { label: "Flicker target", value: v.f < LIGHT_HZ ? "below target" : "meets target" }],
 });
 
 // ---- I2C ----
@@ -48,7 +50,7 @@ const riseDemo: Demo = {
   readouts: (_s, _b, v) => [{ label: "Rise time", value: fmt.seconds(rise(PULLS[v.r])) }, { label: "A chip must pull down", value: fmt.amps(3.3 / PULLS[v.r]) }],
 };
 const busParts: NetPart[] = [
-  { id: "U1", name: "ESP32-S3", look: "chip", left: ["3V3", "GND"], right: ["GPIO8", "GPIO9"], note: "8 is SDA, 9 is SCL" },
+  { id: "U1", name: "ESP32-S3", look: "chip", left: ["3V3", "GND"], right: pins(bus), note: pinNote(bus) },
   { id: "U3", name: "Motion sensor", look: "chip", left: ["SDA", "SCL"], right: ["VDD", "GND", "SA0"], note: "0x6A or 0x6B" },
   two("R1", "resistor", 4700, [100, 4700, 100000]), two("R2", "resistor", 4700, [100, 4700, 100000]),
 ];
@@ -57,11 +59,11 @@ const busPin = (open: boolean): Board => board(4, 4, [v33(), w("0,1 0,0 2,0"), p
 
 // ---- SPI and I2S ----
 const screenParts: NetPart[] = [
-  { id: "U1", name: "ESP32-S3", look: "chip", left: ["GPIO10", "GPIO11", "GPIO12", "GPIO13", "GPIO14"], right: ["3V3", "GND"], note: "10 CS, 11 MOSI, 12 SCLK, 13 DC, 14 RST" },
+  { id: "U1", name: "ESP32-S3", look: "chip", left: pins(screen), right: ["3V3", "GND"], note: pinNote(screen) },
   { id: "U4", name: "Screen", look: "chip", left: ["CS", "MOSI", "SCLK", "DC", "RST"], right: ["VCC", "GND", "BL"], note: "BL lights it" },
 ];
 const micParts: NetPart[] = [
-  { id: "U1", name: "ESP32-S3", look: "chip", left: ["GPIO4", "GPIO5", "GPIO6"], right: ["3V3", "GND"], note: "4 is SCK, 5 is WS, 6 is SD" },
+  { id: "U1", name: "ESP32-S3", look: "chip", left: pins(mic), right: ["3V3", "GND"], note: pinNote(mic) },
   { id: "U5", name: "Microphone", look: "chip", left: ["SCK", "WS", "SD"], right: ["VDD", "GND", "L/R"], note: "1.8 to 3.3 V" },
 ];
 
@@ -106,12 +108,12 @@ export const module5: Module = {
   lessons: [
     {
       id: "pwm", title: "Dimming with a switch", minutes: 13,
-      board: "A pin can only be on or off. Yet your gadget will dim its screen, fade its light and play tones. The trick is to switch fast.",
+      board: "A digital output can switch between HIGH and LOW. Yet your gadget will dim its screen, fade its light and play tones. The trick is to switch fast.",
       read: [
-        { p: "Switch an LED on and off a thousand times a second, and your eye can't follow. It sees the **average**. On for half of the time looks like half the light. This is called **PWM**, for pulse-width modulation: you change how wide the pulses are." },
+        { p: "Switch an LED on and off a thousand times a second, and your eye can't follow. It sees the **average**. On for half the time gives half the average light output, though it may look brighter than half. This is called **PWM**, for pulse-width modulation: you change how wide the pulses are." },
         { p: "Two numbers describe it. The **duty cycle** is the share of time it's on. The **frequency** is how many times it repeats per second, measured in **hertz (Hz)**. 1000 Hz is one kilohertz, 1 kHz." },
         { demo: wave("Pulses and their average", "Change how long it's on, then how fast it repeats.", { d: 25, f: 100 }) },
-        { p: "For light, stay above about **200 Hz**, or people see flicker, especially when they move their eyes. The ESP32 easily does several thousand." },
+        { p: "Our target for light is **200 Hz** or higher. People vary in how easily they see flicker, especially when moving their eyes. The ESP32 easily does several thousand." },
         { p: "For a buzzer, it's the frequency that matters: 440 pulses a second is the note A. Double it, and you're an octave higher." },
         { h: "Turning pulses into a steady voltage" },
         { p: "Sometimes you need a real in-between voltage. Send the PWM through a resistor into a capacitor, just like the EN pin. If the time constant is much longer than one pulse, the capacitor can't follow and settles at the average. This is a **low-pass filter**: slow changes pass, fast ones don't. What's left of the pulses is called **ripple**." },
@@ -130,13 +132,13 @@ export const module5: Module = {
         after: "You turned a switch into a voltage you can set. Cheap audio outputs work this way too, only much faster.",
       },
       debug: tune({
-        title: "A night light that annoys", goal: "This night light flickers and is far too bright. Make it a calm, steady glow: **10 to 30%** on average, and **no visible flicker**.",
-        demo: wave("Night light settings", "Watch the average and what your eye sees.", { d: 90, f: 40 }), start: { d: 90, f: 40 },
-        checks: [{ label: "On average 10 to 30%", test: v => between(v.d, 10, 30) }, { label: "At least 200 pulses per second", test: v => v.f >= 200 }],
+        title: "A night light that annoys", goal: "This night light flickers and is far too bright. Make it a calm, steady glow: **10 to 30%** on average, and **at least 200 Hz**.",
+        demo: wave("Night light settings", "Watch the average and check the frequency target.", { d: 90, f: 40 }), start: { d: 90, f: 40 },
+        checks: [{ label: "On average 10 to 30%", test: v => between(v.d, 10, 30) }, { label: "At least 200 pulses per second", test: v => v.f >= LIGHT_HZ }],
         hints: ["One slider sets brightness, the other flicker.", "Set the duty cycle to about 20% and the frequency to 1 kHz."], solution: { d: 20, f: 1000 },
         after: "Eyes are more sensitive in the dark, so 10% looks brighter than you'd expect. Real night lights often run below 5%.",
       }),
-      recap: ["PWM: switch fast, and the average does the work.", "Above about 200 Hz, light looks steady.", "A resistor and capacitor turn PWM into a real voltage."],
+      recap: ["PWM: switch fast, and the average does the work.", "Aim for 200 Hz or more to reduce flicker.", "A resistor and capacitor turn PWM into a real voltage."],
       book: [{ section: "13.5", title: "Interfacing with Microcontrollers" }, { section: "15.2", title: "Speed Control of DC Motors" }],
     },
     {
@@ -156,23 +158,23 @@ export const module5: Module = {
         { ask: "One chip lets go of SDA while another pulls it LOW. What does everyone read?", options: ["HIGH", "LOW", "A short circuit"], answer: 1, why: "LOW always wins, and nothing gets damaged, because the pull-up limits the current. That's the whole point of open-drain.", show: { label: "One chip pulls", make: () => busPin(false), readouts: s => [{ label: "Through the pull-up", value: fmt.amps(s.amps.get("R1")!) }] } },
       ],
       build: {
-        kind: "nets", title: "Connect the motion sensor", goal: "Wire the sensor so your program finds it at **address 0x6A**. SA0 on ground means 0x6A, on 3V3 it's 0x6B. The program uses GPIO8 for SDA and GPIO9 for SCL.",
+        kind: "nets", title: "Connect the motion sensor", goal: "At 100 kHz, wire the sensor so your program finds it at **address 0x6A**. SA0 on ground means 0x6A, on 3V3 it's 0x6B. The program uses GPIO8 for SDA and GPIO9 for SCL.",
         parts: busParts, nets: ["3V3", "GND", "SDA", "SCL"], start: { nets: {}, values: { R1: 100, R2: 100000 } },
         checks: [
           { label: "Both chips have power and ground", test: c => c.is({ "U1.3V3": "3V3", "U1.GND": "GND", "U3.VDD": "3V3", "U3.GND": "GND" }) },
-          { label: "SDA goes to SDA, and SCL to SCL", test: c => c.joined("U1.GPIO8", "U3.SDA") && c.joined("U1.GPIO9", "U3.SCL") && !c.joined("U3.SDA", "U3.SCL") && !["3V3", "GND"].includes(c.net("U3.SDA")!) && !["3V3", "GND"].includes(c.net("U3.SCL")!) },
+          { label: "SDA goes to SDA, and SCL to SCL", test: c => bus.every(s => c.joined("U1." + gpio[s], "U3." + s)) && c.separate(["U3.SDA", "U3.SCL"], ["3V3", "GND"]) },
           { label: "Each line has its own 4.7 kΩ pull-up", test: c => ["SDA", "SCL"].every(p => c.between("resistor", c.net(`U3.${p}`), "3V3").some(r => c.value(r.id) === 4700)) },
           { label: "The address is 0x6A", test: c => c.net("U3.SA0") === "GND" },
         ],
         hints: ["Power first. Then name the two lines SDA and SCL on both chips.", "R1 goes from SDA to 3V3 and R2 from SCL to 3V3, both 4.7 kΩ. SA0 goes to GND."],
-        solution: wire({ U1: "3V3=3V3 GND=GND GPIO8=SDA GPIO9=SCL", U3: "SDA=SDA SCL=SCL VDD=3V3 GND=GND SA0=GND" , R1: "1=SDA 2=3V3", R2: "1=SCL 2=3V3" }, { R1: 4700, R2: 4700 }),
+        solution: wire({ U1: "3V3=3V3 GND=GND " + pinWiring(bus), U3: "SDA=SDA SCL=SCL VDD=3V3 GND=GND SA0=GND" , R1: "1=SDA 2=3V3", R2: "1=SCL 2=3V3" }, { R1: 4700, R2: 4700 }),
         after: "On the ESP32 almost any two free pins can do I²C. It's your program that decides which is which.",
       },
       debug: tune({
         title: "Fails when it's fast", goal: "At 100 kHz this bus works. At **400 kHz** the data is garbage. The line must rise within **300 ns**, and a chip may have to pull down at most **3 mA**.",
-        demo: { ...riseDemo, label: "The bus at 400 kHz", tip: "Find a pull-up that meets both limits." }, start: { r: 5 },
+        demo: { ...riseDemo, label: "The bus at 400 kHz", tip: "Find a pull-up that meets both limits." }, start: { r: 3 },
         checks: [{ label: "Rises within 300 ns", test: v => rise(PULLS[v.r]) <= 300e-9 }, { label: "At most 3 mA to pull down", test: v => 3.3 / PULLS[v.r] <= 3e-3 }],
-        hints: ["47 kΩ is far too slow. Which way do you have to go?", "4.7 kΩ takes about 400 ns, still too slow here. 1 kΩ needs 3.3 mA, slightly too much. That leaves 2.2 kΩ."], solution: { r: 2 },
+        hints: ["4.7 kΩ meets the 1000 ns limit at 100 kHz. Which way should you go for faster edges?", "4.7 kΩ takes about 400 ns, still too slow here. 1 kΩ needs 3.3 mA, slightly too much. That leaves 2.2 kΩ."], solution: { r: 2 },
         after: "Slow edges are the most common I²C problem. If a bus works at 100 kHz but not at 400, look at the pull-ups first.",
       }),
       recap: ["I²C: SDA for data, SCL for the clock, one address per chip.", "Chips only pull LOW. Pull-ups do the rest.", "4.7 kΩ to start with, 2.2 kΩ when it's fast."],
@@ -185,8 +187,8 @@ export const module5: Module = {
         { p: "**SPI** uses more wires and goes much faster, tens of millions of bits per second. **SCLK** is the clock. **MOSI** carries data from the ESP32 to the chip. **MISO** carries data back, and a screen usually doesn't need it." },
         { p: "Instead of addresses, every chip gets its own **CS** wire, for chip select. Pull it LOW, and that chip listens. All the others ignore what's going on." },
         { figure: "spi" },
-        { p: "Nobody floats here. Each line is actively driven both HIGH and LOW, so SPI needs no pull-ups, and that's also why it's fast." },
-        { p: "Small screens have two or three extra pins. **DC** says whether the bits are a command or picture data. **RST** resets the screen. **BL** switches the backlight, and with PWM it dims it." },
+        { p: "SPI outputs actively drive HIGH and LOW during a transfer. A deselected chip normally releases MISO so another chip can use it. A pull-up on CS can keep a chip deselected during reset." },
+        { p: "Small screens have two or three extra pins. **DC** says whether the bits are a command or picture data. **RST** resets the screen. **BL** on our screen is a 3.3 V control input for a built-in backlight driver. PWM there dims the light. A bare backlight needs its own current limit and may need a separate driver." },
         { h: "Sound comes in a steady stream" },
         { p: "**I²S** is a different thing with a confusingly similar name, made for sound. **SCK** is the bit clock, **WS** says whether it's the left or the right channel, and **SD** is the data. A digital microphone also has an **L/R** pin that picks which channel it uses. It mustn't be left open." },
         { p: "Rule of thumb: slow sensors on I²C, screens and memory on SPI, sound on I²S." },
@@ -200,25 +202,25 @@ export const module5: Module = {
         parts: screenParts, nets: ["3V3", "GND", "CS", "MOSI", "SCLK", "DC", "RST"], start: { nets: {}, values: {} },
         checks: [
           { label: "Power, ground and backlight", test: c => c.is({ "U1.3V3": "3V3", "U1.GND": "GND", "U4.VCC": "3V3", "U4.GND": "GND", "U4.BL": "3V3" }) },
-          { label: "Clock and data", test: c => c.joined("U1.GPIO12", "U4.SCLK") && c.joined("U1.GPIO11", "U4.MOSI") && !c.joined("U4.SCLK", "U4.MOSI") },
-          { label: "CS, DC and RST, each on its own line", test: c => c.joined("U1.GPIO10", "U4.CS") && c.joined("U1.GPIO13", "U4.DC") && c.joined("U1.GPIO14", "U4.RST") && new Set(["CS", "MOSI", "SCLK", "DC", "RST", "VCC", "GND"].map(p => c.net(`U4.${p}`))).size === 7 },
+          { label: "Clock and data", test: c => c.joined("U1." + gpio.SCLK, "U4.SCLK") && c.joined("U1." + gpio.MOSI, "U4.MOSI") && !c.joined("U4.SCLK", "U4.MOSI") },
+          { label: "CS, DC and RST, each on its own line", test: c => screen.every(s => c.joined("U1." + gpio[s], "U4." + s)) && c.separate(screen.map(s => "U4." + s), ["3V3", "GND"]) },
         ],
         hints: ["The note on the ESP32 tells you which pin does what. Give both ends the same name.", "10 is CS, 11 is MOSI, 12 is SCLK, 13 is DC, 14 is RST. VCC and BL go to 3V3."],
-        solution: wire({ U1: "GPIO10=CS GPIO11=MOSI GPIO12=SCLK GPIO13=DC GPIO14=RST 3V3=3V3 GND=GND", U4: "CS=CS MOSI=MOSI SCLK=SCLK DC=DC RST=RST VCC=3V3 GND=GND BL=3V3" }),
-        after: "Later you can move BL to a free GPIO and dim the screen with PWM. If the backlight draws more than a few milliamps, put a MOSFET in between.",
+        solution: wire({ U1: pinWiring(screen) + " 3V3=3V3 GND=GND", U4: "CS=CS MOSI=MOSI SCLK=SCLK DC=DC RST=RST VCC=3V3 GND=GND BL=3V3" }),
+        after: "For this module you can later drive BL with PWM from a spare pin. Check the screen datasheet before connecting BL.",
       },
       debug: {
-        kind: "nets", title: "The deaf microphone", goal: "The microphone delivers only noise, and it gets warm. **Three** pins are wrong.",
+        kind: "nets", title: "The deaf microphone", goal: "The microphone delivers only noise, and it gets warm. Find **three** faults.",
         parts: micParts, nets: ["3V3", "5V", "GND", "SCK", "WS", "SD"],
-        start: wire({ U1: "GPIO4=SCK GPIO5=WS GPIO6=SD 3V3=3V3 GND=GND", U5: "SCK=SCK WS=SD SD=WS VDD=5V GND=GND" }),
+        start: wire({ U1: pinWiring(mic) + " 3V3=3V3 GND=GND", U5: "SCK=SCK WS=SD SD=WS VDD=5V GND=GND" }),
         checks: [
           { label: "The microphone gets 3.3 V", test: c => c.is({ "U5.VDD": "3V3", "U5.GND": "GND", "U1.3V3": "3V3", "U1.GND": "GND" }) },
-          { label: "SCK, WS and SD match", test: c => c.joined("U1.GPIO4", "U5.SCK") && c.joined("U1.GPIO5", "U5.WS") && c.joined("U1.GPIO6", "U5.SD") && !c.joined("U5.WS", "U5.SD") && !c.joined("U5.SCK", "U5.WS") },
+          { label: "SCK, WS and SD match", test: c => mic.every(s => c.joined("U1." + gpio[s], "U5." + s)) && c.separate(["U5.SCK", "U5.WS", "U5.SD"], ["3V3", "5V", "GND"]) },
           { label: "L/R is held at a fixed level", test: c => ["GND", "3V3"].includes(c.net("U5.L/R") ?? "") },
         ],
         hints: ["Why might it get warm? Read the note on the microphone. Then compare the names on both sides.", "VDD belongs on 3V3. WS and SD are swapped. And L/R is open: put it on GND for the left channel."],
-        solution: wire({ U1: "GPIO4=SCK GPIO5=WS GPIO6=SD 3V3=3V3 GND=GND", U5: "SCK=SCK WS=WS SD=SD VDD=3V3 GND=GND L/R=GND" }),
-        after: "Check the supply voltage first, always. Wrong data lines are harmless, but 5 V can kill a 3.3 V chip.",
+        solution: wire({ U1: pinWiring(mic) + " 3V3=3V3 GND=GND", U5: "SCK=SCK WS=WS SD=SD VDD=3V3 GND=GND L/R=GND" }),
+        after: "Check the supply voltage first, always. Two outputs wired together can drive opposite levels. Check the supply and signal wiring before applying power.",
       },
       recap: ["SPI is fast, and each chip has its own CS wire.", "I²S carries sound, and L/R picks the channel.", "Slow sensors: I²C. Screens: SPI. Sound: I²S."],
       book: [{ section: "12.10", title: "Displays" }, { section: "16.2", title: "Microphones" }],
@@ -227,16 +229,16 @@ export const module5: Module = {
       id: "boot", title: "What an ESP32 needs to start", minutes: 14,
       board: "A development board does all this for you. On your own board it's your job, and it takes only eight small parts.",
       read: [
-        { p: "You'll use an ESP32-S3 **module**: the chip, its memory, its crystal and the antenna under one metal lid. That leaves you four things to provide." },
+        { p: "You'll use an ESP32-S3 **module**: the chip, memory and crystal under a shield, with a separate antenna area at the end. That leaves you four things to provide." },
         { p: "**1. Clean power.** 3.3 V that can deliver 500 mA, a 10 µF capacitor where power arrives, and 100 nF close to the module's 3V3 pin." },
         { p: "**2. A proper start.** EN gets 10 kΩ up to 3V3 and 1 µF to ground. You built that. Left floating, the chip may start, or not, or reset itself at random." },
-        { p: "**3. The right mode.** At the moment it starts, the ESP32 looks at a few pins to decide what to do. They're called **strapping pins**. The important one is **GPIO0**. HIGH means: run the program. LOW means: wait for a new program over USB. That's called **download mode**." },
+        { p: "**3. The right mode.** At the moment it starts, the ESP32 looks at a few pins to decide what to do. They're called **strapping pins**. The important one is **GPIO0**. HIGH means: run the program. LOW selects the loader if **GPIO46** is LOW or left at its default pull-down. That's called **download mode**." },
         { p: "**4. Two buttons.** RESET pulls EN to ground. BOOT pulls GPIO0 to ground. Hold BOOT, tap RESET, let go, and the chip waits for new code. Usually USB does this by itself, but the day it doesn't, you'll be glad to have the buttons." },
         { demo: { label: "GPIO0 at start-up", tip: "Hold BOOT and see what the chip would read.", make: () => bootPin("GPIO0", false, true), trace: "GPIO0" } },
       ],
       predict: [
         { ask: "You forget the resistor on EN and leave the pin open. What happens?", options: ["It starts normally", "It behaves unpredictably", "It never starts"], answer: 1, why: "A floating input picks up whatever is around. The board may work on your desk and reset itself when someone touches it.", show: { label: "EN with nothing holding it", make: () => bootPin("EN", false, false), trace: "EN" } },
-        { ask: "GPIO0 is LOW at the moment of reset. What does the ESP32 do?", options: ["Runs your program", "Waits for a new program", "Turns off"], answer: 1, why: "That's download mode. If your board always ends up there, something is pulling GPIO0 down.", show: { label: "BOOT held down", make: () => bootPin("GPIO0", true, true), readouts: s => [{ label: "Mode", value: s.pins.get("GPIO0")?.state === "LOW" ? "download" : "run" }] } },
+        { ask: "GPIO0 is LOW and GPIO46 is at its default LOW at reset. What does the ESP32 do?", options: ["Runs your program", "Waits for a new program", "Turns off"], answer: 1, why: "That's download mode. If your board always ends up there, something is pulling GPIO0 down.", show: { label: "Mode sampled at reset", resetOnChoice: true, tip: "Each choice resets the chip. Tapping BOOT afterwards cannot change the latched mode.", controls: [{ kind: "choice", id: "boot", label: "BOOT at reset", options: ["Held", "Released"], start: 0 }], make: v => bootPin("GPIO0", v.boot === 0, true), readouts: (_s, _b, v) => [{ label: "Mode", value: v.boot === 0 ? "download" : "run" }] } },
       ],
       build: {
         kind: "nets", title: "The minimum circuit", goal: "Connect everything the module needs to start. C1 belongs to EN. C2 and C3 steady the supply.",
@@ -251,7 +253,7 @@ export const module5: Module = {
         hints: ["What holds GPIO0 when nobody presses BOOT? And what's missing on EN?", "R2 pulls BOOT to GND, but should pull it to 3V3. And C1 sits on the supply, but belongs between EN and GND."],
         solution: bootDone, after: "Two pins, EN and GPIO0, cause most “my ESP32 board is dead” questions online. You can now answer them.",
       },
-      recap: ["EN: 10 kΩ up, 1 µF down.", "GPIO0 HIGH runs the program, LOW waits for a new one.", "10 µF and 100 nF on the supply, close to the module."],
+      recap: ["EN: 10 kΩ up, 1 µF down.", "GPIO0 HIGH boots flash. GPIO0 and GPIO46 LOW select download mode.", "10 µF and 100 nF on the supply, close to the module."],
       book: [{ section: "13.1", title: "Basic Structure of a Microcontroller" }, { section: "13.2", title: "Example Microcontrollers" }],
     },
     {
@@ -266,13 +268,13 @@ export const module5: Module = {
       ],
       predict: [
         { ask: "You connect the battery divider to GPIO14. In your first test it works. Then you turn on Wi-Fi. What may happen?", options: ["Nothing changes", "The readings fail now and then", "The pin burns out"], answer: 1, why: "GPIO14 is on the second ADC, which the radio also uses. Move it to one of GPIO1 to 10.", figure: "pinmap" },
-        { ask: "A button on GPIO46 has a pull-up to 3.3 V. Why is that a bad idea?", options: ["GPIO46 can't be an input", "It holds a strapping pin HIGH at start-up", "It needs 5 V"], answer: 1, why: "GPIO46 is read at start-up together with GPIO0, and it's expected to be LOW. Use a pin without a second job.", figure: "pinmap" },
+        { ask: "A button on GPIO46 has a pull-up to 3.3 V. Why is that a bad idea?", options: ["GPIO46 can't be an input", "It holds a strapping pin HIGH at start-up", "It needs 5 V"], answer: 1, why: "A HIGH on GPIO46 blocks download mode when GPIO0 is LOW. Normal flash boot ignores GPIO46. Use a pin without a second job.", figure: "pinmap" },
       ],
       build: {
         kind: "nets", title: "Plan the pins", goal: "Give each function a suitable pin on the ESP32. Some pins are traps, so leave those empty. The figure in the first step helps.", figure: "pinmap",
         parts: planParts, nets: planNets, fixed: planFixed, spare: planSpare, start: wire(planEnds), checks: planChecks,
         hints: ["Start with USB: there's only one right answer. Then find pins from 1 to 10 that aren't strapping pins for the battery and the knob.", "GPIO19 is USB_N and GPIO20 is USB_P. GPIO1 is BAT_SENSE, GPIO2 is KNOB, GPIO8 is SDA, GPIO9 is SCL and GPIO21 is BUZZER. Leave 3, 14, 36 and 46 empty."],
-        solution: wire({ ...planEnds, U1: "GPIO1=BAT_SENSE GPIO2=KNOB GPIO8=SDA GPIO9=SCL GPIO19=USB_N GPIO20=USB_P GPIO21=BUZZER" }),
+        solution: wire({ ...planEnds, U1: pinWiring(["BAT_SENSE", "KNOB", "SDA", "SCL", "USB_N", "USB_P", "BUZZER"]) }),
         after: "Write this table into your code as well. Pin mix-ups between schematic and program are a classic.",
       },
       debug: {
@@ -280,7 +282,7 @@ export const module5: Module = {
         parts: planParts, nets: planNets, fixed: planFixed, spare: planSpare, checks: planChecks,
         start: wire({ ...planEnds, U1: "GPIO1=BAT_SENSE GPIO14=KNOB GPIO8=SDA GPIO36=SCL GPIO19=USB_N GPIO20=USB_P GPIO46=BUZZER" }),
         hints: ["Check each used pin against the table.", "KNOB on 14 clashes with Wi-Fi: move it to GPIO2. SCL on 36 may belong to extra memory: use GPIO9. BUZZER on 46 is a strapping pin: use GPIO21."],
-        solution: wire({ ...planEnds, U1: "GPIO1=BAT_SENSE GPIO2=KNOB GPIO8=SDA GPIO9=SCL GPIO19=USB_N GPIO20=USB_P GPIO21=BUZZER" }),
+        solution: wire({ ...planEnds, U1: pinWiring(["BAT_SENSE", "KNOB", "SDA", "SCL", "USB_N", "USB_P", "BUZZER"]) }),
         after: "None of these would show up on a quick test. They'd show up three weeks later, now and then, which is much worse.",
       },
       recap: ["Measure only on GPIO1 to 10.", "Keep off strapping, USB and memory pins.", "Decide pins before you draw the board."],

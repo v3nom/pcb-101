@@ -12,7 +12,12 @@ const value = (p: NetPart, v: number) => (p.look === "capacitor" ? fmt.farads(v)
 export function NetsView({ ex, id, onSolved }: { ex: NetsExercise; id: string; onSolved(): void }) {
   const [w, setW] = useState<Wiring>(() => {
     const d = store.get().drafts[id] as unknown as Wiring | undefined;
-    return d && typeof d.nets === "object" && typeof d.values === "object" ? d : ex.start;
+    if (!d?.nets || !d.values) return ex.start;
+    const valid = new Set(ex.parts.flatMap(p => pinsOf(p).map(n => p.id + "." + n)));
+    if (Object.keys(d.nets).some(pin => !valid.has(pin))) return ex.start;
+    const nets = { ...d.nets };
+    for (const pin of ex.fixed ?? []) nets[pin] = ex.start.nets[pin];
+    return { ...d, nets };
   });
   const [past, setPast] = useState<Wiring[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -23,7 +28,8 @@ export function NetsView({ ex, id, onSolved }: { ex: NetsExercise; id: string; o
 
   const save = (n: Wiring) => { setW(n); store.set(s => ({ drafts: { ...s.drafts, [id]: n as never } })); };
   const change = (n: Wiring) => { setPast(h => [...h.slice(-40), w]); setFound(null); save(n); };
-  const tone = (net?: string) => !net ? "#fff" : net === NONE ? "#fff" : FIXED[net] ?? INKS[Math.max(0, ex.nets.filter(n => !FIXED[n]).indexOf(net)) % INKS.length];
+  const signals = [...new Set([...ex.nets, ...Object.values(ex.start.nets)])].filter(n => !FIXED[n]);
+  const tone = (net?: string) => !net ? "#fff" : net === NONE ? "#fff" : FIXED[net] ?? INKS[Math.max(0, signals.indexOf(net)) % INKS.length];
   const fixed = (k: string) => !!ex.fixed?.includes(k);
   const mates = sel && ctx.net(sel) ? ctx.pinsOn(ctx.net(sel)!).filter(k => k !== sel) : [];
   const say = (k: string) => { const [pid, pin] = k.split("."), p = ex.parts.find(p => p.id === pid)!; return p.look === "chip" ? `${p.name} ${pin}` : pinsOf(p).length === 2 ? p.id : `${p.id} ${pin}`; };

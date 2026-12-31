@@ -89,6 +89,26 @@ export class PcbCtx {
     return [...g.values()];
   }
   routed(net: string) { return this.groups(net).length === 1; }
+  /** Removing back copper must break at least one completed connection. */
+  usesBack() {
+    const front = new PcbCtx(this.ex, { ...this.s, tracks: this.s.tracks.filter(t => t.layer === 0) });
+    return this.nets().some(n => this.routed(n) && !front.routed(n));
+  }
+  /** Expand from the plane vias along actual front copper, one grid edge at a time. */
+  groundReturns(maxSteps: number) {
+    const reached = new Set(this.s.vias.filter(v => v.net === "GND").map(v => ck(v.x, v.y)));
+    for (let step = 0; step < maxSteps; step++) {
+      const previous = new Set(reached);
+      for (const t of this.s.tracks) if (t.net === "GND" && t.layer === 0) {
+        for (let i = 1; i < t.path.length; i++) {
+          const a = ck(...t.path[i - 1]), b = ck(...t.path[i]);
+          if (previous.has(a)) reached.add(b);
+          if (previous.has(b)) reached.add(a);
+        }
+      }
+    }
+    return this.pads().every(p => p.net !== "GND" || reached.has(ck(p.x, p.y)));
+  }
   allRouted() { return this.nets().every(n => this.routed(n)); }
   missing() { return this.nets().filter(n => !this.routed(n)); }
   apart(a: [string, string], b: [string, string]) { const p = this.pad(...a), q = this.pad(...b); return Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); }

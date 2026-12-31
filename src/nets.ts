@@ -49,6 +49,11 @@ export class NetCtx {
   constructor(readonly ex: Pick<NetsExercise, "parts" | "spare">, readonly w: Wiring) {}
   net(pin: string) { const n = this.w.nets[pin]; return n && n !== NONE ? n : undefined; }
   is(pins: Record<string, string>) { return Object.entries(pins).every(([p, n]) => this.net(p) === n); }
+  /** One representative pin per independent node. Unassigned pins never count. */
+  separate(pins: string[], forbidden: string[] = []) {
+    const nets = pins.map(p => this.net(p));
+    return nets.every(n => n && !forbidden.includes(n)) && new Set(nets).size === pins.length;
+  }
   /** All on one net. */
   joined(...pins: string[]) { const n = this.net(pins[0]); return !!n && pins.every(p => this.net(p) === n); }
   value(id: string) { return this.w.values[id] ?? this.ex.parts.find(p => p.id === id)?.value ?? 0; }
