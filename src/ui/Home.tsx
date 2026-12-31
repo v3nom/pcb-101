@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
 import { board, part, wires, withParts } from "../engine/board";
 import { solve } from "../engine/engine";
-import { later, lessons, modules } from "../lessons";
+import { later, lessons } from "../lessons";
 import * as store from "../store";
 import { useSaved } from "./bits";
 import { QuickNav } from "./QuickNav";
+import { LessonPath } from "./LessonPath";
 import { GadgetProgress } from "./GadgetProgress";
 import { BoardView } from "./BoardView";
 
@@ -32,8 +33,6 @@ export function Home({ go }: { go(id: string): void }) {
   const b = withParts(hero, { SW1: { closed: on } });
   const next = lessons.find(l => !saved.done[l.lesson.id]);
   const started = Object.keys(saved.step).length > 0;
-  // The pads weave left and right like a routed trace.
-  const X = [26, 62];
   return (
     <div class="home">
       <header class="hero"><div class="wrap">
@@ -45,27 +44,7 @@ export function Home({ go }: { go(id: string): void }) {
       <QuickNav go={go} />
       <main class="wrap">
         <GadgetProgress done={saved.done} onOpen={go} />
-        {modules.map(m => {
-          const count = m.lessons.filter(l => saved.done[l.id]).length, all = m.lessons.length;
-          return (
-            <details key={m.id} class={`module ${m.tone}`} open={m === (next?.module ?? modules[0])}>
-              <summary><h2>{m.title}</h2><span>{count === all ? "Done" : count ? `${count} of ${all} done` : `${all} lessons`}</span></summary>
-              <ol class="map">{m.lessons.map((l, i) => {
-                const done = !!saved.done[l.id], after = m.lessons[i + 1], x = X[i % 2], nx = X[(i + 1) % 2];
-                return (
-                  <li key={l.id}>
-                    <svg viewBox="0 0 88 96" class="trace" aria-hidden="true">
-                      {after && <path d={`M${x} 48V62L${nx} ${62 + Math.abs(nx - x)}V146`} class={done && saved.done[after.id] ? "lit" : done ? "half" : ""} />}
-                      <circle cx={x} cy="48" r="15" class={done ? "pad lit" : "pad"} />
-                      {done && <path d={`M${x - 6} 48.5l4.5 4.5 8 -9`} class="tick" />}
-                    </svg>
-                    <button type="button" onClick={() => go(l.id)}><b>{l.title}</b><span>{done ? "Done" : `${l.minutes} min`}{!done && saved.step[l.id] ? ", started" : ""}</span></button>
-                  </li>
-                );
-              })}</ol>
-            </details>
-          );
-        })}
+        <LessonPath saved={saved} next={next} go={go} />
         <section class="later"><h2>Ideas for the next courses</h2><ul>{later.map(a => <li key={a.title}><b>{a.title}</b><span>{a.note}</span></li>)}</ul></section>
         <Backup />
         <p class="credit">Circuits are solved by the engine from <a href="https://github.com/pfalstad/circuitjs1" target="_blank" rel="noopener">CircuitJS1</a> by Paul Falstad, Iain Sharp and others. This app is open source under the GPL, version 2 or later. The simulator teaches how circuits behave. It isn't a safety check for a real board.</p>
