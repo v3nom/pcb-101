@@ -4,7 +4,11 @@ Learn electronics by building circuits, from Ohm's law to your own ESP32 board.
 
 The course builds towards one project: a battery-powered pocket gadget with an ESP32-S3, USB-C charging, a screen, a motion sensor, a microphone, a knob and a buzzer. Every lesson teaches something that board needs.
 
-It's a study companion to *Practical Electronics for Inventors* (Scherz and Monk, 4th edition). The text and exercises are original, and each lesson points to the matching sections of the book.
+## The book
+
+PCB 101 is a study companion to *Practical Electronics for Inventors*, 4th edition, by Paul Scherz and Simon Monk. You can take the course without the book, but they work best together: the book explains each topic in depth, and the lessons let you try it. Every lesson ends with the sections to read next.
+
+This is an independent project, not connected with the authors or the publisher. The lesson text, drawings and exercises are original.
 
 ## How a lesson works
 
@@ -18,14 +22,16 @@ There are four kinds of exercise: circuits on a touch board, wiring chips by net
 
 ## The course
 
-1. Voltage, current and resistance
-2. Dividers, pull-ups and schematics
-3. Capacitors, LEDs and transistors
-4. Power: USB-C, battery and 3.3 V
-5. Digital signals and the ESP32
-6. Drawing your own schematic
-7. The circuit board
-8. Side project: how an RC car works
+| | Module | Book chapters |
+|---|---|---|
+| 1 | Voltage, current and resistance | 2, 3 |
+| 2 | Dividers, pull-ups and schematics | 2, 3, 7, 13 |
+| 3 | Capacitors, LEDs and transistors | 2, 3, 4, 5, 10, 16 |
+| 4 | Power: USB-C, battery and 3.3 V | 2, 3, 4, 11 |
+| 5 | Digital signals and the ESP32 | 12, 13, 15, 16 |
+| 6 | Drawing your own schematic | 4, 6, 7, 11, 17 |
+| 7 | The circuit board | 2, 7, 11, 17 |
+| 8 | Side project: how an RC car works | 3, 11, 15 |
 
 Ideas for later courses: a synth toy, a light that reacts, a reaction game without a microcontroller, a battery charging station, a radio control mainboard, and an arcade on an FPGA.
 
