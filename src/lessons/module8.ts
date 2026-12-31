@@ -38,18 +38,23 @@ const bridge = (closed: string[], o: Partial<Part> = {}, bare = false): Board =>
   ]);
   return withParts(b, Object.fromEntries(closed.map(k => [k, { closed: true }])));
 };
+const comboCache = new WeakMap<Ctx, { fwd: boolean; back: boolean; off: boolean }>();
 /** What the motor does for every combination of the switches. */
 function combos(c: Ctx) {
+  const hit = comboCache.get(c);
+  if (hit) return hit;
   const sw = c.of("switch").map(p => p.id);
-  if (sw.length < 4) return { fwd: false, back: false, off: false };
   const r = { fwd: false, back: false, off: false };
-  for (let m = 0; m < 2 ** sw.length; m++) {
-    const x = c.when(Object.fromEntries(sw.map((id, i) => [id, { closed: !!(m & (1 << i)) }])));
-    const i = x.sol.short ? 0 : x.sol.amps.get("M1") ?? 0;
-    if (i > 0.1) r.fwd = true;
-    if (i < -0.1) r.back = true;
-    if (m === 0 && !x.sol.short && Math.abs(i) < 1e-6) r.off = true;
+  if (sw.length >= 4 && sw.length <= 6) {
+    for (let m = 0; m < 2 ** sw.length; m++) {
+      const x = c.when(Object.fromEntries(sw.map((id, i) => [id, { closed: !!(m & (1 << i)) }])));
+      const i = x.sol.short ? 0 : x.sol.amps.get("M1") ?? 0;
+      if (i > 0.1) r.fwd = true;
+      if (i < -0.1) r.back = true;
+      if (m === 0 && !x.sol.short && Math.abs(i) < 1e-6) r.off = true;
+    }
   }
+  comboCache.set(c, r);
   return r;
 }
 const driverParts: NetPart[] = [
@@ -104,7 +109,7 @@ const steer = (label: string, tip: string, start: { t: number; s: number }): Dem
 const lost: Demo = {
   label: "When the remote goes silent", tip: "The remote sends a message every few milliseconds. How long should the car wait for the next one?",
   controls: [{ kind: "slider", id: "gap", label: "A message every", min: 20, max: 200, step: 20, start: 200, show: v => `${v} ms` }, { kind: "slider", id: "wait", label: "Stop after silence of", min: 100, max: 3000, step: 100, start: 3000, show: v => fmt.seconds(v / 1000) }],
-  bars: (_s, _b, v) => [{ label: "Lost messages it forgives", value: Math.min(10, Math.floor(v.wait / v.gap) - 1), max: 10, show: String(Math.max(0, Math.floor(v.wait / v.gap) - 1)), tone: "blue" }, { label: "Rolls on without control, at 1 m/s", value: v.wait / 1000 + 0.1, max: 3.1, show: `${(v.wait / 1000 + 0.1).toFixed(1)} m`, tone: "coral" }],
+  bars: (_s, _b, v) => [{ label: "Lost messages it forgives", value: Math.max(0, Math.min(10, forgives(v))), max: 10, show: String(Math.max(0, forgives(v))), tone: "blue" }, { label: "Rolls on without control, at 1 m/s", value: v.wait / 1000 + 0.1, max: 3.1, show: `${(v.wait / 1000 + 0.1).toFixed(1)} m`, tone: "coral" }],
 };
 const forgives = (v: Record<string, number>) => Math.floor(v.wait / v.gap) - 1;
 

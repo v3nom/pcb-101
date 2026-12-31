@@ -495,7 +495,7 @@ export function toCircuitJS(b: Board): string {
     else if (p.type === "diode") L.push(p.value === 1 ? `d ${at} 1 0.38` : `d ${at} 2 1N4004`);
     else if (p.type === "npn") three("t", 0, "1 0 0 100 default", p.a, p.b);
     else if (p.type === "nmos") three("f", 32, "1.2 4", p.b, p.a);
-    else if (p.type === "pmos") three("f", 33, "-1.2 4", p.a, p.b);
+    else if (p.type === "pmos") three("f", 33, "1.2 4", p.b, p.a);
     else if (p.type === "pot") {
       const m = c(mid(p)), t = p.turn ?? 0.5;
       L.push(`r ${c(p.a)} ${m} 0 ${Math.max(1, p.value * t)}`, `r ${m} ${c(p.b)} 0 ${Math.max(1, p.value * (1 - t))}`);

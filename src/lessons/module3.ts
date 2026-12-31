@@ -24,8 +24,8 @@ function dip(c: Ctx) {
   return ok ? low : 0;
 }
 const gapChecks = [
-  { label: "The load gets a steady 3.3 V", test: (c: Ctx) => { let v = 0; return c.of("capacitor").length > 0 && c.allClosed(true).run({ seconds: 1.5, dt: 2e-3 }, s => { v = across(s); }) && v > 3.2; } },
-  { label: "It stays above 3.0 V through a 10 ms gap", test: (c: Ctx) => dip(c) >= 3 },
+  { label: "The load gets a steady 3.3 V", test: (c: Ctx) => { let v = 0; return c.of("capacitor").length > 0 && c.allClosed(false).across("LA1") < 0.1 && c.allClosed(true).run({ seconds: 1.5, dt: 2e-3 }, s => { v = across(s); }) && v > 3.2; } },
+  { label: "It stays above 3.0 V through a 10 ms gap", test: (c: Ctx) => c.allClosed(false).across("LA1") < 0.1 && dip(c) >= 3 },
 ];
 
 // ---- RC timing ----
@@ -312,11 +312,11 @@ export const module3: Module = {
         kit: [{ type: "wire" }, { type: "nmos" }, { type: "diode" }], checks: buzzerChecks,
         hints: ["The MOSFET goes under the buzzer with D at the top, and GPIO5 goes to G. Then the diode: which two pads does it need to bridge?", "Put the diode in the third column's top slot, with its arrow pointing up. Join its lower end to the pad under the buzzer. If you see a short circuit, flip it."],
         solution: buzzer("right", 0),
-        after: "This is your gadget's buzzer driver. On the real board you'll add the 100 kΩ resistor from gate to ground, so it stays quiet while the ESP32 starts.",
+        after: "This is the driver circuit for your gadget's buzzer. On the final board you'll power a 3.3 V buzzer from 3V3, drive it from GPIO21, and add the 100 kΩ resistor from gate to ground so it stays quiet while the ESP32 starts.",
       },
       debug: {
         title: "Dies when it beeps", goal: "Everything is fine until GPIO5 goes HIGH. Then the supply collapses. Tap the tag to see it, then find the fault.",
-        start: buzzer("wrong", 1), kit: [{ type: "wire" }, { type: "nmos" }, { type: "diode" }], checks: buzzerChecks,
+        start: buzzer("wrong", 0), kit: [{ type: "wire" }, { type: "nmos" }, { type: "diode" }], checks: buzzerChecks,
         hints: ["When the MOSFET opens, is there a way from 5 V to ground that skips the buzzer?", "The diode points down, so with the MOSFET open the current goes straight through both. Flip the diode so it points up to 5 V."],
         solution: buzzer("right", 0),
         after: "A flyback diode always looks backwards. If it seems to point the “right” way, it's a short circuit waiting to happen.",

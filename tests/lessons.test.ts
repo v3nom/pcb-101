@@ -74,7 +74,14 @@ function tryDemo(d: Demo, allowShort = false) {
   for (const v of settings(d)) {
     const where = `${d.label} ${JSON.stringify(v)}`;
     if (d.plot) { const p = d.plot(v); for (const l of p.lines) { expect(l.pts.length, where).toBeGreaterThan(1); for (const [x, y] of l.pts) { expect(Number.isFinite(x) && Number.isFinite(y), where).toBe(true); expect(x, where).toBeLessThanOrEqual(p.x.max * 1.001); } } }
-    if (!d.make) { d.bars?.(null as never, null as never, v); d.readouts?.(null as never, null as never, v); continue; }
+    if (!d.make) {
+      for (const bar of d.bars?.(null as never, null as never, v) ?? []) {
+        expect(bar.value, where).toBeGreaterThanOrEqual(-1e-9);
+        expect(bar.value, `${where}: ${bar.label}`).toBeLessThanOrEqual(bar.max * 1.001);
+      }
+      d.readouts?.(null as never, null as never, v);
+      continue;
+    }
     const b = d.make(v), s = moves(b) ? new Live(b).advance(0.03) : solve(b, d.meter);
     if (!allowShort) expect(s.short, where).toBe(false);
     for (const bar of d.bars?.(s, b, v) ?? []) { expect(bar.value, where).toBeGreaterThanOrEqual(-1e-9); expect(bar.value, `${where}: ${bar.label}`).toBeLessThanOrEqual(bar.max * 1.001); }

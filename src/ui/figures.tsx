@@ -94,7 +94,7 @@ const FIGURES = {
   i2c: () => <Bits label="I2C: a start, seven address bits, a read or write bit and an acknowledge" note="Start, then the address 1101010, then 0 for “write”, then the sensor pulls SDA low to say “I'm here”"
     rows={[["SDA", addressWrite.sda, "#ff5d4d"], ["SCL", addressWrite.scl, "#3d8bfd"]]} />,
   spi: () => <Bits label="SPI: chip select goes low, then one data bit per clock tick" note="CS goes LOW to pick the screen, then one bit is sent per clock tick"
-    rows={[["CS", "110000000000000000000011", "#1f9d6b"], ["SCLK", "000010101010101010100000", "#3d8bfd"], ["MOSI", "000110011110000110010000", "#ff5d4d"]]} />,
+    rows={[["CS", "110000000000000000000011", "#1f9d6b"], ["SCLK", "000010101010101010100000", "#3d8bfd"], ["MOSI", "000110011110000110000000", "#ff5d4d"]]} />,
   servo: () => <Bits label="Servo pulses of 1, 1.5 and 2 milliseconds, repeated every 20 milliseconds" note="Pulse width sets the angle. A new pulse comes every 20 ms (gaps shortened here)."
     rows={[["Left", "0011000000000011000000", "#3d8bfd"], ["Middle", "0011100000000011100000", "#1f9d6b"], ["Right", "0011110000000011110000", "#ff5d4d"]]} />,
   datasheet: () => (

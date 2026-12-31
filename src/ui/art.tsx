@@ -125,8 +125,8 @@ export function Body({ p, symbol, watts, hot, amps = 0, burnt }: Props) {
           <circle cx={L} cy="-12" r="27" fill="#fff" stroke-width="2" />
           {mos ? <>
             <path d={`M${L} 0V-8M${L - 14} -8H${L + 14}M${L - 17} -15h9M${L - 4} -15h8M${L + 8} -15h9`} />
-            <path d={`M26 0H${L - 38}M26 0H42V-26H${L - 13}V-15M118 0H102V-26H${L + 13}V-15`} />
-            <path d={p.type === "nmos" ? `M${L + 13} -16l-4 -6h8z` : `M${L - 13} -25l-4 7h8z`} fill={INK} stroke-width="1.5" />
+            <path d={`M26 0H42V-26H${L - 13}V-15M118 0H102V-26H${L + 13}V-15M${L} -15V-26H${p.type === "nmos" ? L + 13 : L - 13}`} />
+            <path d={p.type === "nmos" ? `M${L} -16l-4 -6h8z` : `M${L} -25l-4 6h8z`} fill={INK} stroke-width="1.5" />
           </> : <>
             <path d={`M${L} 0V-9M${L - 16} -9H${L + 16}`} /><path d={`M26 0H42V-26H${L - 20}L${L - 8} -10M118 0H102V-26H${L + 20}L${L + 8} -10`} />
             <path d={`M${L + 18} -23l-8 2 6 6z`} fill={INK} stroke-width="1.5" />

@@ -123,7 +123,7 @@ export const module5: Module = {
         { ask: "An LED gets PWM at 1 kHz, on half of the time. What do you see?", options: ["Fast blinking", "Steady light, dimmer than full", "Full brightness"], answer: 1, why: "A thousand flashes a second blur into one steady, dimmer light.", show: { label: "An LED at 50%", make: () => pwmLed(0.5, 1000), readouts: s => [{ label: "Average current", value: fmt.amps(s.amps.get("LED1")!) }] } },
       ],
       build: {
-        title: "Smooth it out", goal: "GPIO5 sends pulses at 1 kHz, on for 50%. Turn them into a steady **1.65 V** at the top right pad, with less than **0.15 V** of ripple.",
+        title: "Smooth it out", goal: "GPIO5 sends pulses at 1 kHz, on for 50%. Turn them into a steady **1.65 V** at the pad to the right of GPIO5, with less than **0.15 V** of ripple.",
         start: board(4, 4, [v33(), w("0,2 0,3 3,3")], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 1], kind: "output", level: 0.5, hertz: 1000, fixed: true }], time: { dt: 2.5e-5, speed: 0.01 } }),
         kit: [{ type: "wire" }, { type: "resistor", values: [100, 1000, 10000] }, { type: "capacitor", values: [1e-8, 1e-7, 1e-6] }], scope: { pads: [{ at: [3, 1], label: "Output" }], seconds: 0.02, volts: 3.3 },
         checks: [{ label: "The output settles at 1.6 to 1.7 V", test: c => between(ripple(c).mid, 1.6, 1.7) }, { label: "Ripple under 0.15 V", test: c => ripple(c).size < 0.15 }],

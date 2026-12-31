@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { lessons } from "../src/lessons";
 import { gpio } from "../src/lessons/gadget";
-import type { CircuitExercise } from "../src/lessons/types";
-import { withParts } from "../src/engine/board";
-import { Live, record, solve } from "../src/engine/engine";
+import { Ctx, type CircuitExercise } from "../src/lessons/types";
+import { part, wires, withParts, withPins } from "../src/engine/board";
+import { Live, record, solve, toCircuitJS } from "../src/engine/engine";
 import { NetCtx } from "../src/nets";
 import { PcbCtx, route, track, via } from "../src/pcb";
 import { i2cWrite } from "../src/ui/figures";
@@ -176,3 +176,47 @@ it("measures copper steps to a ground via, including split tracks", () => {
   expect(c.clashes()).toEqual([]);
   expect(e.checks.every(k => k.test(c))).toBe(false);
 });
+
+it("rejects bypassing the loose contact in the capacitor holdup exercise", () => {
+  const e = get("capacitor").build as CircuitExercise;
+  const cheated = {
+    ...e.start,
+    parts: [
+      ...e.start.parts,
+      ...wires("0,1 1,1 1,0").map((w, i) => ({ ...w, id: `WC${i}` })),
+      part("capacitor", "2,1 2,2", 1e-6, { id: "C1" }),
+    ],
+  };
+  const c = new Ctx(cheated, solve(cheated));
+  expect(e.checks.every(k => k.test(c))).toBe(false);
+});
+
+it("starts the buzzer debug exercise healthy until GPIO5 goes HIGH", () => {
+  const e = get("mosfet").debug as CircuitExercise;
+  expect(e.start.pins?.find(p => p.id === "GPIO5")?.level).toBe(0);
+  expect(solve(e.start).short).toBe(false);
+  expect(solve(withPins(e.start, { GPIO5: 1 })).short).toBe(true);
+});
+
+it("exports enhancement-mode PMOS with drain on post 1 and source on post 2", () => {
+  const e = get("power-path").build as CircuitExercise;
+  const lines = toCircuitJS(e.solution).trim().split("\n");
+  const idx = lines.findIndex(l => l.startsWith("f ") && l.includes(" 33 "));
+  expect(idx).toBeGreaterThan(-1);
+  expect(lines[idx]).toMatch(/ 33 1\.2 4$/);
+  // In power-path, PMOS is at a=2,0 (Source, 288 96) to b=2,2 (Drain, 288 288).
+  // CircuitJS PMOS post 1 is Drain (q1 -> p.b) and post 2 is Source (q2 -> p.a).
+  expect(lines[idx + 1]).toMatch(/288 288 0$/);
+  expect(lines[idx + 2]).toMatch(/288 96 0$/);
+});
+
+it("rejects a 1 kΩ pull-up in the schematic exercise", () => {
+  const e = get("schematic").build as CircuitExercise;
+  const tooLow = {
+    ...e.solution,
+    parts: e.solution.parts.map(p => (p.id === "R3" ? { ...p, value: 1000 } : p)),
+  };
+  const c = new Ctx(tooLow, solve(tooLow));
+  expect(e.checks.every(k => k.test(c))).toBe(false);
+});
+

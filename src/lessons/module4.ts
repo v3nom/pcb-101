@@ -241,7 +241,7 @@ export const module4: Module = {
         after: "These checks cover the two steady states. On hardware, measure the lowest voltage during transfer under load and check for resets.",
       },
       debug: {
-        title: "The cell gets warm", goal: "On USB, this board pushes a big uncontrolled current **into the cell**. Unplug USB, look at the numbers, and fix it before something burns.",
+        title: "The cell gets warm", goal: "On USB, this board pushes a big uncontrolled current **into the cell**. Tap the cell with USB plugged in, compare with USB unplugged, and fix it before something burns.",
         start: path(true, "wrong"), kit: [{ type: "wire" }, { type: "pmos" }, { type: "resistor", values: [100000] }], checks: pathChecks,
         hints: ["Tap the cell with USB plugged in. Current is flowing the wrong way. What's between the top line and the cell?", "The MOSFET is upside down, so its body diode points at the cell. Select it and flip it, with S at the top."],
         solution: path(true, "right"),
@@ -277,7 +277,7 @@ export const module4: Module = {
         title: "Empty every other morning", goal: "This gadget already uses sleep, but it needs charging every few days. You want **at least 7 days**, without touching the screen, which must stay at **80%**.",
         demo: runtime("As delivered", "Read the bars before you change anything."), start: { light: 80, sync: 5, idle: 1 },
         checks: [{ label: "Lasts at least 7 days", test: v => day(v).days >= 7 }, { label: "Screen stays at 80%", test: v => v.light === 80 }],
-        hints: ["Two bars are longer than they need to be.", "Wi-Fi every 5 minutes costs as much as all the playing. Make it every hour or less, and go from light to deep sleep."],
+        hints: ["Two bars are longer than they need to be.", "Wi-Fi every 5 minutes costs as much as all the playing. Make it once an hour or less often, and go from light to deep sleep."],
         solution: { light: 80, sync: 90, idle: 2 },
         after: "Light sleep looks tiny at 2 mA, but it runs 23 hours a day. Small numbers times long hours win.",
       }),

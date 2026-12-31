@@ -222,7 +222,7 @@ export const module7: Module = {
         title: "First power-up", goal: "Here a 33 Ω resistor limits a short on a 3.3 V supply to 100 mA. The board reads **almost nothing** instead of about 3.25 V. Somewhere there's a **solder bridge**. Find it with the voltmeter and remove it.",
         start: bench(true), kit: [{ type: "wire" }], meter: { red: [3, 0], black: [0, 3] },
         checks: [{ label: "The board gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Board"), 3.2, 3.4) }, { label: "The supply gives less than 50 mA", test: (c: Ctx) => c.amps("BT1") > 0.001 && c.amps("BT1") < 0.05 }],
-        hints: ["The rail and ground are at almost the same voltage. Which piece of wire joins the two?", "The middle column runs down to ground. Remove the horizontal wire from there to the top of the capacitor. Remove it."],
+        hints: ["The rail and ground are at almost the same voltage. Which piece of wire joins the two?", "The middle column runs down to ground. Remove the horizontal wire from there to the top of the capacitor."],
         solution: bench(false), after: "Look, measure, think, change one thing, measure again. You'll do exactly this on your real board, and now you know what to expect. Well done. You've gone from a battery and a lamp to a circuit board.",
       },
       recap: ["ERC, then DRC, then your own eyes.", "Print it at full size before you order.", "First power-up: no battery, limited current, meter in hand."],
