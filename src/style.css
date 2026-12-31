@@ -233,15 +233,42 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .quick-nav { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; padding-bottom: 4px; justify-content: center; }
 .qnav-btn { min-height: 38px; padding: 6px 14px; font-size: 15px; border-radius: 999px; background: #f6f4fc; border-color: var(--line); }
 .qnav-btn:hover { background: #fff3b8; border-color: var(--ink); }
-.gadget-prog { margin: 8px 0 22px; background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 14px 16px; }
-.gp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.gp-head h2 { margin: 0; font-size: 19px; }
-.gp-head span { font: 700 14px var(--mono); color: var(--soft); }
-.gp-svg { display: block; width: 100%; height: auto; }
-.gp-title { font: 900 13px Nunito, sans-serif; fill: var(--ink); }
-.gp-sub { font: 400 10.5px Nunito, sans-serif; fill: var(--soft); }
-.gp-cnt { font: 700 11px var(--mono); }
-.gp-blk:hover rect { stroke: var(--ink); }
+.gadget-prog { margin: 8px 0 16px; background: var(--mint); border: 2px solid #b4e3cf; border-radius: 22px; padding: 14px 10px 12px; }
+.gp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
+.gp-head > div { flex: 1; }
+.gp-head h2 { margin: 0; font-size: clamp(18px, 5.3vw, 25px); }
+.gp-head p { font-size: 15px; color: var(--soft); margin: 4px 0 9px; line-height: 1.3; }
+.gp-head b { color: var(--ink); font-weight: 900; }
+.pocket-art { width: 31%; max-width: 128px; }
+.gp-meter { height: 12px; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 2px #b4e3cf; overflow: hidden; }
+.gp-meter > div { height: 100%; background: var(--coral); border-radius: inherit; }
+.gp-stages { display: flex; flex-wrap: wrap; justify-content: center; list-style: none; padding: 0; margin: 12px 0 0; row-gap: 6px; }
+.gp-stages li { position: relative; flex: 0 0 25%; }
+.gp-stages li::before { content: ""; position: absolute; width: 100%; right: 50%; top: 21px; height: 5px; background: #98d7bf; }
+.gp-stages li:first-child::before { display: none; }
+.gp-stages button { position: relative; z-index: 1; width: 100%; padding: 4px 0; gap: 1px; border: 0; border-radius: 12px; background: transparent; flex-direction: column; font-size: 14px; font-weight: 900; }
+.gp-pad { position: relative; display: grid; place-items: center; width: 40px; height: 40px; background: var(--m); border-radius: 50%; margin-bottom: 7px; box-shadow: 0 0 0 3px var(--mint); }
+.gp-ring { position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(var(--coral) var(--progress), white 0); mask: radial-gradient(transparent 59%, black 61%); }
+.gp-pad .icon { width: 23px; height: 23px; stroke-width: 2.2; }
+.gp-count { font-size: 13px; font-weight: 700; color: var(--soft); }
+.gp-check { position: absolute; right: -5px; bottom: -3px; border: 2px solid var(--mint); border-radius: 50%; background: var(--coral); color: white; display: grid; place-items: center; width: 21px; height: 21px; }
+.gp-check .icon { width: 14px; height: 14px; stroke-width: 4; }
+.gp-stages button:is(:hover, :focus-visible) .gp-pad { outline: 2px solid var(--ink); }
+@media (max-width: 639px) {
+  .gp-stages li:nth-child(5)::before { display: none; }
+  .gp-stages li:nth-child(n+5) { flex-basis: clamp(25%, 84px, 33.333%); }
+}
+@media (max-width: 374px) {
+  .gp-head { padding: 0 3px; gap: 4px; }
+  .pocket-art { width: 28%; }
+  .gp-head p { font-size: 14px; }
+}
+@media (min-width: 640px) {
+  .gadget-prog { padding: 16px 18px 18px; }
+  .gp-head { padding: 0 14px; gap: 28px; }
+  .gp-head p { font-size: 17px; }
+  .gp-stages li { flex: 1; }
+}
 
 /* Shared tool pages (Glossary, Workbench, Calculators, Drills, Hardware) */
 .tool-page { max-width: 960px; margin: 0 auto; padding: 20px 18px 60px; }
