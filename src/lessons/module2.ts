@@ -1,6 +1,6 @@
 import { board, part, wires, type Board, type Part } from "../engine/board";
 import * as fmt from "../ui/format";
-import { between, type Ctx, type Module } from "./types";
+import { between, sayNum, type Ctx, type Module } from "./types";
 
 const lock = { locked: true, fixed: true };
 const supply = (v: number, name: string) => part("battery", "0,2 0,1", v, { ...lock, name });
@@ -37,7 +37,8 @@ const reads = (c: Ctx, pin: string) => { const p = c.pin(pin); return !p || p.st
 const buttonChecks = [
   { label: "Not pressed: GPIO4 reads HIGH", test: (c: Ctx) => c.of("button").length > 0 && c.allClosed(false).pin("GPIO4")?.state === "HIGH" },
   { label: "Pressed: GPIO4 reads LOW", test: (c: Ctx) => c.of("button").length > 0 && c.allClosed(true).pin("GPIO4")?.state === "LOW" },
-  { label: "Pressing it wastes less than 1 mA", test: (c: Ctx) => c.of("button").length > 0 && c.allClosed(true).amps("BT1") < 0.001 },
+  { label: "Pressing it wastes less than 1 mA", test: (c: Ctx) => c.of("button").length > 0 && c.allClosed(true).amps("BT1") < 0.001,
+    now: (c: Ctx) => c.of("button").length ? sayNum(c.allClosed(true).amps("BT1"), fmt.amps) : undefined },
 ];
 
 export const module2: Module = {
@@ -82,8 +83,8 @@ export const module2: Module = {
         start: divider(4.2, "Battery 4.2 V", "GPIO1"),
         kit: [{ type: "wire" }, { type: "resistor", values: [1000, 10000, 22000, 47000, 100000, 220000] }],
         checks: [
-          { label: "GPIO1 sees 2.0 to 2.2 V", test: c => between(reads(c, "GPIO1"), 2, 2.2) },
-          { label: "Battery gives less than 50 µA", test: c => c.amps("BT1") < 50e-6 && c.amps("BT1") > 1e-6 },
+          { label: "GPIO1 sees 2.0 to 2.2 V", test: c => between(reads(c, "GPIO1"), 2, 2.2), now: c => sayNum(reads(c, "GPIO1"), fmt.volts) },
+          { label: "Battery gives less than 50 µA", test: c => c.amps("BT1") < 50e-6 && c.amps("BT1") > 1e-6, now: c => sayNum(c.amps("BT1"), fmt.amps) },
         ],
         hints: ["2.1 V is half of 4.2 V. What ratio of resistors gives a half?", "Two equal resistors. The total has to be at least 4.2 V ÷ 50 µA = 84 kΩ, so 47 kΩ each or more. Close the gap to ground with a wire."],
         solution: divider(4.2, "Battery 4.2 V", "GPIO1", 100000, 100000),
@@ -93,7 +94,7 @@ export const module2: Module = {
         title: "Low reading", goal: "A sensor gives 5 V when it detects something. The divider should bring that down to **3.0–3.3 V**, which is safe for the ESP32 and still clearly “on”, but the voltmeter at GPIO1 shows only 1.8 V. The right two resistors were used. What's wrong?",
         start: divider(5, "Sensor 5 V", "GPIO1", 18000, 10000),
         kit: [{ type: "wire" }, { type: "resistor", values: [10000, 18000] }],
-        checks: [{ label: "GPIO1 sees 3.0 to 3.3 V", test: c => between(reads(c, "GPIO1"), 3, 3.3) }],
+        checks: [{ label: "GPIO1 sees 3.0 to 3.3 V", test: c => between(reads(c, "GPIO1"), 3, 3.3), now: c => sayNum(reads(c, "GPIO1"), fmt.volts) }],
         hints: ["Which resistor should take the bigger share if you want most of the 5 V at the output?", "The two are swapped. R1 should be 10 kΩ and R2 18 kΩ. Select each one and change its value."],
         solution: divider(5, "Sensor 5 V", "GPIO1", 10000, 18000),
         after: "With 10 kΩ on top and 18 kΩ below, a voltmeter shows 3.21 V, a clear digital HIGH. Swapped dividers are easy to miss because nothing gets hot, the numbers are just wrong.",
@@ -140,8 +141,10 @@ export const module2: Module = {
           { gnd: [0, 3], pins: [{ id: "GPIO2", at: [3, 1], kind: "analog" }] }),
         kit: [{ type: "wire" }], knob: "RV1",
         checks: [
-          { label: "Covers the whole 0 to 3.3 V", test: c => Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")) > 3.2 },
-          { label: "Halfway reads about 1.65 V", test: c => between(reads(turned(c, "RV1", 0.5), "GPIO2"), 1.6, 1.7) },
+          { label: "Covers the whole 0 to 3.3 V", test: c => Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")) > 3.2,
+            now: c => sayNum(Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")), v => `${fmt.volts(v)} span`) },
+          { label: "Halfway reads about 1.65 V", test: c => between(reads(turned(c, "RV1", 0.5), "GPIO2"), 1.6, 1.7),
+            now: c => sayNum(reads(turned(c, "RV1", 0.5), "GPIO2"), fmt.volts) },
           { label: "No short at any position", test: c => c.of("wire").length > 4 && [0, 0.5, 1].every(t => !turned(c, "RV1", t).sol.short) },
         ],
         hints: ["A knob has three legs: the two ends and the wiper in the middle. Which one changes when you turn it?", "One end goes to 3.3 V, the other end to ground, and the middle pad goes to GPIO2."],
@@ -153,8 +156,10 @@ export const module2: Module = {
         start: knob(0.5, 1000),
         kit: [{ type: "wire" }], knob: "RV1",
         checks: [
-          { label: "Halfway reads about 1.65 V", test: c => between(reads(turned(c, "RV1", 0.5), "GPIO2"), 1.6, 1.7) },
-          { label: "Still covers 0 to 3.3 V", test: c => Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")) > 3.2 },
+          { label: "Halfway reads about 1.65 V", test: c => between(reads(turned(c, "RV1", 0.5), "GPIO2"), 1.6, 1.7),
+            now: c => sayNum(reads(turned(c, "RV1", 0.5), "GPIO2"), fmt.volts) },
+          { label: "Still covers 0 to 3.3 V", test: c => Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")) > 3.2,
+            now: c => sayNum(Math.abs(reads(turned(c, "RV1", 1), "GPIO2") - reads(turned(c, "RV1", 0), "GPIO2")), v => `${fmt.volts(v)} span`) },
         ],
         hints: ["Something is loading the wiper. What's connected to GPIO2 besides the knob?", "R1 is a 1 kΩ resistor from the wiper to ground. Select it and remove it."],
         solution: knob(0.5, null),
@@ -228,6 +233,9 @@ export const module2: Module = {
         { p: "**Names.** Every part gets a letter and a number: R for resistors, SW for switches and buttons, BT for batteries, C for capacitors, U for chips. The same names get printed on the board next to the real parts." },
         { p: "Here's a practice circuit with a divider going to GPIO1 and a button with a pull-up on GPIO4. This divider measures the 3.3 V supply. The final battery gauge measures the cell instead. Can you recognise both circuits?" },
         { figure: "schematic" },
+        { h: "Trying it on a real breadboard" },
+        { p: "Before you order a board, you can test circuits on a **breadboard**: a plastic block with hidden metal clips under the holes. The long coloured rails along the edges carry power (+ and −). In the middle, each short column of holes is joined underneath, split by a centre trench so a part's legs stay separate." },
+        { figure: "breadboard" },
       ],
       predict: [
         { ask: "Two parts are at opposite corners of the page. One leg of each ends in a ground symbol. Are those legs connected?",
@@ -243,10 +251,10 @@ export const module2: Module = {
         start: board(4, 4, [supply(3.3, "3.3 V"), railTop, railBottom], { gnd: [0, 3], pins: [{ id: "GPIO1", at: [1, 1], kind: "analog" }, { id: "GPIO4", at: [3, 1], kind: "digital" }] }),
         kit: [{ type: "wire" }, { type: "button" }, { type: "resistor", values: [1000, 10000, 100000] }],
         checks: [
-          { label: "GPIO1 sees 1.65 V", test: c => between(reads(c.allClosed(false), "GPIO1"), 1.6, 1.7) },
+          { label: "GPIO1 sees 1.65 V", test: c => between(reads(c.allClosed(false), "GPIO1"), 1.6, 1.7), now: c => sayNum(reads(c.allClosed(false), "GPIO1"), fmt.volts) },
           { label: "GPIO4 is HIGH, and LOW when pressed", test: c => buttonChecks[0].test(c) && buttonChecks[1].test(c) },
-          { label: "Pressing doesn't change GPIO1", test: c => c.of("button").length > 0 && between(reads(c.allClosed(true), "GPIO1"), 1.6, 1.7) },
-          { label: "Uses less than 1 mA even while pressed", test: c => buttonChecks[2].test(c) },
+          { label: "Pressing doesn't change GPIO1", test: c => c.of("button").length > 0 && between(reads(c.allClosed(true), "GPIO1"), 1.6, 1.7), now: c => c.of("button").length ? sayNum(reads(c.allClosed(true), "GPIO1"), fmt.volts) : undefined },
+          { label: "Uses less than 1 mA even while pressed", test: c => buttonChecks[2].test(c), now: c => buttonChecks[2].now?.(c) },
         ],
         hints: ["Start with the two long lines: 3.3 V along the top and ground along the bottom. Every 3V3 and ground symbol in the drawing lands on one of those.",
           "Second column, going down: R1, GPIO1, R2, then a wire to ground. Last column: R3, GPIO4, the button, then a wire to ground."],
@@ -259,10 +267,10 @@ export const module2: Module = {
         start: both(wires("1,1 2,1 3,1")),
         kit: [{ type: "wire" }, { type: "button" }, { type: "resistor", values: [1000, 10000, 100000] }],
         checks: [
-          { label: "GPIO1 sees 1.65 V", test: c => between(reads(c.allClosed(false), "GPIO1"), 1.6, 1.7) },
+          { label: "GPIO1 sees 1.65 V", test: c => between(reads(c.allClosed(false), "GPIO1"), 1.6, 1.7), now: c => sayNum(reads(c.allClosed(false), "GPIO1"), fmt.volts) },
           { label: "GPIO4 is HIGH, and LOW when pressed", test: c => buttonChecks[0].test(c) && buttonChecks[1].test(c) },
-          { label: "Pressing doesn't change GPIO1", test: c => c.of("button").length > 0 && between(reads(c.allClosed(true), "GPIO1"), 1.6, 1.7) },
-          { label: "Uses less than 1 mA even while pressed", test: c => buttonChecks[2].test(c) },
+          { label: "Pressing doesn't change GPIO1", test: c => c.of("button").length > 0 && between(reads(c.allClosed(true), "GPIO1"), 1.6, 1.7), now: c => c.of("button").length ? sayNum(reads(c.allClosed(true), "GPIO1"), fmt.volts) : undefined },
+          { label: "Uses less than 1 mA even while pressed", test: c => buttonChecks[2].test(c), now: c => buttonChecks[2].now?.(c) },
         ],
         hints: ["If pressing the button changes GPIO1, the two circuits must be joined somewhere other than the supply.", "The builder saw two lines cross and joined them. There was no dot. Remove the wires between GPIO1 and GPIO4."],
         solution: both(),

@@ -24,6 +24,7 @@ export function NetsView({ ex, id, onSolved }: { ex: NetsExercise; id: string; o
   const [found, setFound] = useState<ReturnType<typeof reviewNets> | null>(null);
   const ctx = useMemo(() => new NetCtx(ex, w), [w]);
   const passed = ex.checks.map(c => c.test(ctx));
+  const actual = ex.checks.map(c => c.now?.(ctx));
   if (passed.every(Boolean) && !store.get().solved[id]) queueMicrotask(onSolved);
 
   const save = (n: Wiring) => { setW(n); store.set(s => ({ drafts: { ...s.drafts, [id]: n as never } })); };
@@ -59,7 +60,7 @@ export function NetsView({ ex, id, onSolved }: { ex: NetsExercise; id: string; o
     );
   };
   return (
-    <ExShell ex={ex} passed={passed} onWrong={() => { setSel(null); setFound(reviewNets(ex, ctx)); }} onSolution={() => { change(ex.solution); setSel(null); }}>
+    <ExShell ex={ex} passed={passed} actual={actual} onWrong={() => { setSel(null); setFound(reviewNets(ex, ctx)); }} onSolution={() => { change(ex.solution); setSel(null); }}>
       <div class="tools"><p class="tool-tip">Tap a flag, then pick a name. Pins with the same name are joined.</p><span class="gap" />
         <button type="button" class="square" disabled={!past.length} aria-label="Undo" onClick={() => { save(past[past.length - 1]); setPast(past.slice(0, -1)); setFound(null); }}><Icon d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3" /></button>
         <button type="button" class="square" aria-label="Start over" onClick={() => { change(ex.start); setSel(null); }}><Icon d={ICONS.reset} /></button></div>

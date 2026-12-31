@@ -1,11 +1,11 @@
 import { compressToEncodedURIComponent } from "lz-string";
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { DEFAULTS, THREE, edgeKey, edgesOf, moves, nextId, partAt, withParts, withPins, type Board, type Part, type Pt } from "../engine/board";
 import { looseEnds, solve, toCircuitJS, type Meter } from "../engine/engine";
 import { Ctx, type CircuitExercise, type Exercise } from "../lessons/types";
 import * as store from "../store";
 import { Mini } from "./art";
-import { ICONS, Icon } from "./bits";
+import { ICONS, Icon, useSaved } from "./bits";
 import { ExShell } from "./ExShell";
 import { useSolution } from "./live";
 import { NetsView } from "./NetsView";
@@ -16,10 +16,16 @@ import { BoardView, type Marks, type Tool } from "./BoardView";
 import { MeterBar, Range } from "./DemoView";
 import * as fmt from "./format";
 
-const NAMES = { wire: "Wire", battery: "Cell", resistor: "Resistor", lamp: "Lamp", switch: "Switch", button: "Button", pot: "Knob",
+export const NAMES = { wire: "Wire", battery: "Cell", resistor: "Resistor", lamp: "Lamp", switch: "Switch", button: "Button", pot: "Knob",
   capacitor: "Capacitor", diode: "Diode", led: "LED", coil: "Buzzer", npn: "NPN", nmos: "MOSFET", pmos: "MOSFET", ldo: "Regulator", motor: "Motor" } as const;
 const SANDBOX = "https://pfalstad.github.io/circuitjs1/mobile.html?ctz=";
 const list = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+
+export function dirArrow(p: Part, signed: number) {
+  if (Math.abs(signed) < 5e-7) return "";
+  const s = Math.sign(signed), dx = (p.b[0] - p.a[0]) * s, dy = (p.b[1] - p.a[1]) * s;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "→ " : "← ") : (dy > 0 ? "↓ " : "↑ ");
+}
 
 function diagnose(c: Ctx): { say: string; marks: Marks } {
   const none = { parts: [], pads: [] };
@@ -46,6 +52,7 @@ export function ExerciseView(p: { ex: Exercise; id: string; symbols: boolean; on
 }
 
 function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: string; symbols: boolean; onSolved(): void }) {
+  const saved = useSaved();
   const fresh = (): Board => {
     const draft = store.get().drafts[id];
     const ok = Array.isArray(draft) && ex.start.parts.filter(p => p.locked).every(p => draft.some(q => q.id === p.id && q.type === p.type && (!p.fixed || q.value === p.value)));
@@ -59,12 +66,14 @@ function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: s
   const [probe, setProbe] = useState<"red" | "black">("red");
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [found, setFound] = useState<ReturnType<typeof diagnose> | null>(null);
+  const [paused, setPaused] = useState(false);
 
   const shown = useMemo(() => withPins(b, levels), [b, levels]);
-  const { sol, trace } = useSolution(shown, meter, ex.scope);
+  const { sol, trace, restart } = useSolution(shown, meter, ex.scope, paused);
   const ctx = useMemo(() => new Ctx(shown, solve(shown)), [shown]);
   const read = moves(shown) ? new Ctx(shown, sol) : ctx;
   const passed = useMemo(() => ex.checks.map(k => k.test(ctx)), [ctx]);
+  const actual = useMemo(() => ex.checks.map((k, i) => (passed[i] ? undefined : k.now?.(ctx))), [ctx, passed]);
   const solved = passed.every(Boolean), was = !!store.get().solved[id];
   if (solved && !was) queueMicrotask(onSolved);
 
@@ -112,8 +121,27 @@ function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: s
   const values = kit?.values && !part!.fixed && kit.values.length > 1 ? kit.values : null;
   const shorted = sol.short;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input,textarea,select")) return;
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); undo(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (k === "w" && ex.kit.some(x => x.type === "wire")) { setTool(t => t?.type === "wire" ? null : { type: "wire" }); setSel(null); }
+      else if (k === "s") store.set(s => ({ symbols: !s.symbols }));
+      else if (k === "v") store.set(s => ({ volts: !s.volts }));
+      else if (k === "f" && part && !part.locked && ["battery", "diode", "led", "npn", "nmos", "pmos", "ldo", "motor"].includes(part.type)) edit({ a: part.b, b: part.a });
+      else if ((e.key === "Delete" || e.key === "Backspace") && part && !part.locked) { e.preventDefault(); change(b.parts.filter(p => p !== part)); setSel(null); }
+      else if (e.key === " " && part?.type === "switch") { e.preventDefault(); save(withParts(b, { [part.id]: { closed: !part.closed } }).parts); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [b, past, part, ex.kit]);
+
+  const signedAmps = part ? (read.sol.amps.get(part.id) ?? 0) : 0;
+
   return (
-    <ExShell ex={ex} passed={passed} onWrong={() => { setSel(null); setFound(diagnose(ctx)); }} onSolution={() => reset(ex.solution)}>
+    <ExShell ex={ex} passed={passed} actual={actual} onWrong={() => { setSel(null); setFound(diagnose(ctx)); }} onSolution={() => reset(ex.solution)}>
         <div class="tools" role="toolbar" aria-label="Parts">
           {ex.kit.map(k => (
             <button key={k.type} type="button" class="kit" aria-pressed={tool?.type === k.type} onClick={() => { setTool(tool?.type === k.type ? null : { type: k.type }); setSel(null); setFound(null); setNote(""); }}>
@@ -121,10 +149,10 @@ function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: s
             </button>
           ))}
           <span class="gap" />
-          <button type="button" class="square" onClick={undo} disabled={!past.length} aria-label="Undo"><Icon d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3" /></button>
-          <button type="button" class="square" onClick={() => reset(ex.start)} aria-label="Start over"><Icon d={ICONS.reset} /></button>
+          <button type="button" class="square" onClick={undo} disabled={!past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon d="M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3" /></button>
+          <button type="button" class="square" onClick={() => reset(ex.start)} aria-label="Start over" title="Start over"><Icon d={ICONS.reset} /></button>
         </div>
-        <BoardView board={shown} sol={sol} onPin={(k, v) => { setFound(null); setLevels(l => ({ ...l, [k]: v })); }} symbols={symbols} label={ex.title} marks={found?.marks} meter={meter} onMeter={setMeter} probe={probe}
+        <BoardView board={shown} sol={sol} onPin={(k, v) => { setFound(null); setLevels(l => ({ ...l, [k]: v })); }} symbols={symbols} showVolts={saved.volts} label={ex.title} marks={found?.marks} meter={meter} onMeter={setMeter} probe={probe}
           onToggle={(k, closed) => { setFound(null); save(withParts(b, { [k]: { closed } }).parts); }}
           edit={{ tool, selected: sel, onPlace: place, onWire: wire, onSelect: s => { setSel(s); setFound(null); if (s) setTool(null); } }} />
         <div class={`panel${shorted || found ? " bad" : ""}`}>
@@ -134,26 +162,31 @@ function CircuitView({ ex, id, symbols, onSolved }: { ex: CircuitExercise; id: s
               <>
                 <div class="panel-top">
                   <b>{part.type === "wire" ? "Wire" : `${NAMES[part.type]} ${part.id}`}</b>
-                  <span class="figures">{part.type !== "wire" && part.type !== "switch" && part.type !== "button" && <span>{fmt.volts(read.across(part.id) || 0)}</span>}<span>{fmt.amps(read.amps(part.id) || 0)}</span>{["resistor", "lamp", "ldo"].includes(part.type) && <span>{fmt.watts(read.sol.watts.get(part.id) ?? 0)}</span>}</span>
+                  <span class="figures">
+                    {part.type !== "wire" && part.type !== "switch" && part.type !== "button" && <span>{fmt.volts(read.across(part.id) || 0)}</span>}
+                    <span>{dirArrow(part, signedAmps)}{fmt.amps(read.amps(part.id) || 0)}{part.type === "battery" && signedAmps < -5e-4 ? " (into +)" : ""}</span>
+                    {["resistor", "lamp", "ldo"].includes(part.type) && <span>{fmt.watts(read.sol.watts.get(part.id) ?? 0)}</span>}
+                  </span>
                 </div>
                 <div class="panel-row">
                   {values && (() => { const at = values.indexOf(part.value); return (
                     <div class="stepper"><button type="button" aria-label="Smaller value" disabled={at <= 0} onClick={() => edit({ value: values[at - 1] })}><Icon d={ICONS.minus} /></button><output>{part.type === "capacitor" ? fmt.farads(part.value) : part.type === "ldo" ? `needs ${fmt.cell(part.value)} extra` : fmt.ohms(part.value)}</output><button type="button" aria-label="Bigger value" disabled={at === values.length - 1} onClick={() => edit({ value: values[at + 1] })}><Icon d={ICONS.plus} /></button></div>
                   ); })()}
-                  {["battery", "diode", "led", "npn", "nmos", "pmos", "ldo", "motor"].includes(part.type) && !part.locked && <button type="button" onClick={() => edit({ a: part.b, b: part.a })}>Flip</button>}
+                  {["battery", "diode", "led", "npn", "nmos", "pmos", "ldo", "motor"].includes(part.type) && !part.locked && <button type="button" onClick={() => edit({ a: part.b, b: part.a })} title="Flip (F)">Flip</button>}
                   {part.type === "switch" && <button type="button" onClick={() => save(withParts(b, { [part.id]: { closed: !part.closed } }).parts)}>{part.closed ? "Open" : "Close"}</button>}
-                  {!part.locked ? <button type="button" onClick={() => { change(b.parts.filter(p => p !== part)); setSel(null); }}>Remove</button> : <small>Fixed in place</small>}
+                  {!part.locked ? <button type="button" onClick={() => { change(b.parts.filter(p => p !== part)); setSel(null); }} title="Remove (Del)">Remove</button> : <small>Fixed in place</small>}
                 </div>
               </>
             ) : note ? <p>{note}</p> : tool ? <p>{tool.type === "wire" ? "Drag from pad to pad, or tap a dashed slot. Tap a wire to take it out." : `Tap a dashed slot to put the ${NAMES[tool.type] === "LED" ? "LED" : NAMES[tool.type].toLowerCase()} there.`}</p>
             : <p>Drag from pad to pad to draw wire. Tap a part to see its numbers.</p>}
         </div>
-        {ex.scope && <Scope spec={ex.scope} trace={trace} speed={b.time?.speed ?? 1} />}
+        {ex.scope && <Scope spec={ex.scope} trace={trace} speed={b.time?.speed ?? 1} paused={paused} onPause={() => setPaused(p => !p)} onRestart={() => { setPaused(false); restart(); }} />}
         {knob && <Range id={`knob-${id.replace(":", "-")}`} label="Turn the knob" min={0} max={1} step={0.05} value={knob.turn ?? 0.5} show={`${Math.round((knob.turn ?? 0.5) * 100)}%`} onInput={turn => save(withParts(b, { [knob.id]: { turn } }).parts)} />}
         {meter && <MeterBar value={sol.meter} probe={probe} onProbe={setProbe} />}
         <div class="bench-foot">
           <button type="button" aria-pressed={!!meter} onClick={() => setMeter(meter ? null : ex.meter ?? { red: b.parts[0].b, black: b.parts[0].a })}>{meter ? "Put meter away" : "Voltmeter"}</button>
-          <button type="button" aria-pressed={symbols} onClick={() => store.set(s => ({ symbols: !s.symbols }))}>Symbols</button>
+          <button type="button" aria-pressed={symbols} onClick={() => store.set(s => ({ symbols: !s.symbols }))} title="Symbols (S)">Symbols</button>
+          <button type="button" aria-pressed={saved.volts} onClick={() => store.set(s => ({ volts: !s.volts }))} title="Pad voltages (V)">Voltages</button>
           {!b.parts.some(p => p.type === "ldo") && <a href={SANDBOX + compressToEncodedURIComponent(toCircuitJS(shown))} target="_blank" rel="noopener">Open in sandbox</a>}
         </div>
     </ExShell>

@@ -171,7 +171,10 @@ export const module8: Module = {
       build: tune({
         title: "Pick the gearbox", goal: "The car should do **0.4 to 0.7 m/s** on the floor, which is safe indoors. And it should climb a 20° ramp using **less than 250 mA** per motor.",
         demo: motorDemo("Your car", "400 g, 4 cm wheels, two motors."), start: { v: 6, g: 0 },
-        checks: [{ label: "0.4 to 0.7 m/s on the floor", test: v => between(drive(v.v, GEARS[v.g]).flat, 0.4, 0.7) }, { label: "Under 250 mA per motor on the ramp", test: v => { const d = drive(v.v, GEARS[v.g]); return d.stall * (0.08 + 0.92 * d.rampShare) < 0.25; } }],
+        checks: [
+          { label: "0.4 to 0.7 m/s on the floor", test: v => between(drive(v.v, GEARS[v.g]).flat, 0.4, 0.7), now: v => `${drive(v.v, GEARS[v.g]).flat.toFixed(2)} m/s` },
+          { label: "Under 250 mA per motor on the ramp", test: v => { const d = drive(v.v, GEARS[v.g]); return d.stall * (0.08 + 0.92 * d.rampShare) < 0.25; }, now: v => { const d = drive(v.v, GEARS[v.g]); return fmt.amps(d.stall * (0.08 + 0.92 * d.rampShare)); } },
+        ],
         hints: ["You can slow it down with less voltage or with more gears. Which one keeps its strength?", "100:1 at 6 V does about 0.6 m/s and climbs easily."], solution: { v: 6, g: 2 },
         after: "Low voltage makes a weak, slow car. More gears make a strong, slow car. That's why toy cars that struggle on carpet need a different gearbox, not a bigger battery.",
       }),
@@ -235,14 +238,21 @@ export const module8: Module = {
       build: tune({
         title: "Around the table leg", goal: "Drive forward in a gentle **right-hand** curve with a radius of **25 to 50 cm**, both motors running forwards, the faster one at 80% or more.",
         demo: steer("Your thumb", "Forward and right, as on a joystick.", { t: 60, s: 0 }), start: { t: 60, s: 0 },
-        checks: [{ label: "Curves to the right, radius 25 to 50 cm", test: v => between(radius(v), 0.25, 0.5) }, { label: "Both motors run forwards", test: v => mix(v).l > 0 && mix(v).r > 0 }, { label: "The faster motor gets at least 80%", test: v => Math.max(mix(v).l, mix(v).r) >= 80 }],
+        checks: [
+          { label: "Curves to the right, radius 25 to 50 cm", test: v => between(radius(v), 0.25, 0.5), now: v => { const r = radius(v); return !Number.isFinite(r) ? "straight" : r < 0 ? `${Math.round(-r * 100)} cm left` : `${Math.round(r * 100)} cm right`; } },
+          { label: "Both motors run forwards", test: v => mix(v).l > 0 && mix(v).r > 0, now: v => `L ${mix(v).l}% / R ${mix(v).r}%` },
+          { label: "The faster motor gets at least 80%", test: v => Math.max(mix(v).l, mix(v).r) >= 80, now: v => `${Math.max(mix(v).l, mix(v).r)}%` },
+        ],
         hints: ["For a right turn, which motor has to be faster?", "Try forward 80% and right 15%. That's 95% on the left and 65% on the right."], solution: { t: 80, s: 15 },
         after: "A small difference makes a wide curve. On a joystick, that's why the middle of the range should be gentle.",
       }),
       debug: tune({
         title: "The runaway", goal: "The remote was switched off, and the car drove on for three seconds, straight into the cat's bowl. Choose settings that forgive **at least 4** lost messages, but stop the car within **0.6 m**.",
         demo: lost, start: { gap: 200, wait: 3000 },
-        checks: [{ label: "Forgives at least 4 lost messages", test: v => forgives(v) >= 4 }, { label: "Stops within 0.6 m", test: v => v.wait / 1000 + 0.1 <= 0.6001 }],
+        checks: [
+          { label: "Forgives at least 4 lost messages", test: v => forgives(v) >= 4, now: v => `${Math.max(0, forgives(v))} lost` },
+          { label: "Stops within 0.6 m", test: v => v.wait / 1000 + 0.1 <= 0.6001, now: v => `${(v.wait / 1000 + 0.1).toFixed(1)} m` },
+        ],
         hints: ["Waiting less makes it safer, but then every hiccup stops the car. What else can you change?", "Send a message every 100 ms or faster, and stop after half a second of silence."], solution: { gap: 60, wait: 500 },
         after: "Half a second is a good value for a small indoor car. Test it before the first real drive: hold the car in the air and switch the remote off.",
       }),
@@ -267,7 +277,10 @@ export const module8: Module = {
       build: tune({
         title: "Trim and limit", goal: "Make the wheels point **straight** in the middle, and turn **17 to 20 degrees** to each side, but no further.",
         demo: servoDemo, start: { c: 1500, d: 450 },
-        checks: [{ label: "Straight to within 1 degree", test: v => Math.abs(turn(v.c)) <= 1.001 }, { label: "17 to 20 degrees to each side", test: v => between(-turn(v.c - v.d), 17, 20.01) && between(turn(v.c + v.d), 17, 20.01) }],
+        checks: [
+          { label: "Straight to within 1 degree", test: v => Math.abs(turn(v.c)) <= 1.001, now: v => `off by ${Math.abs(turn(v.c)).toFixed(0)}°` },
+          { label: "17 to 20 degrees to each side", test: v => between(-turn(v.c - v.d), 17, 20.01) && between(turn(v.c + v.d), 17, 20.01), now: v => `L ${(-turn(v.c - v.d)).toFixed(0)}° / R ${turn(v.c + v.d).toFixed(0)}°` },
+        ],
         hints: ["Fix the middle first. It's 6 degrees off, and 10 µs is one degree.", "1440 µs is straight. Then 190 µs to each side gives 19 degrees."], solution: { c: 1440, d: 190 },
         after: "Save the trim value in the ESP32's memory, and you won't have to do it again after every new program.",
       }),

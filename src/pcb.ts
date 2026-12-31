@@ -11,7 +11,7 @@ export interface PcbPart {
 /** layer 0 is the front (red), 1 the back (blue). */
 export interface Track { net: string; layer: 0 | 1; wide: boolean; path: Cell[] }
 export interface Via { x: number; y: number; net: string }
-export interface PcbState { at: Record<string, Cell>; tracks: Track[]; vias: Via[] }
+export interface PcbState { at: Record<string, Cell>; rot?: Record<string, number>; tracks: Track[]; vias: Via[] }
 export interface PcbExercise {
   kind: "pcb";
   title: string;
@@ -25,7 +25,7 @@ export interface PcbExercise {
   /** No copper here. */
   keepout?: { x: number; y: number; w: number; h: number; label: string };
   start: PcbState;
-  checks: { label: string; test(c: PcbCtx): boolean }[];
+  checks: { label: string; test(c: PcbCtx): boolean; now?(c: PcbCtx): string | undefined }[];
   hints: string[];
   solution: PcbState;
   after: string;
@@ -46,9 +46,25 @@ export function track(net: string, layer: 0 | 1, path: string, wide = false): Tr
 export const via = (net: string, x: number, y: number): Via => ({ net, x, y });
 
 type Board = Pick<PcbExercise, "parts" | "cols" | "rows" | "plane" | "keepout">;
+export function rotDim(p: Pick<PcbPart, "w" | "h">, r = 0) {
+  return ((r % 4) + 4) % 2 ? { w: p.h, h: p.w } : { w: p.w, h: p.h };
+}
+function rotPad(p: Pick<PcbPart, "w" | "h">, d: PcbPad, r = 0): [number, number] {
+  const q = ((r % 4) + 4) % 4;
+  if (q === 1) return [p.h - 1 - d.y, d.x];
+  if (q === 2) return [p.w - 1 - d.x, p.h - 1 - d.y];
+  if (q === 3) return [d.y, p.w - 1 - d.x];
+  return [d.x, d.y];
+}
 export class PcbCtx {
   constructor(readonly ex: Board, readonly s: PcbState) {}
-  pads() { return this.ex.parts.flatMap(p => p.pads.map(d => ({ part: p.id, n: d.n, net: d.net, x: this.s.at[p.id][0] + d.x, y: this.s.at[p.id][1] + d.y }))); }
+  rot(id: string) { return ((this.s.rot?.[id] ?? 0) % 4 + 4) % 4; }
+  pads() {
+    return this.ex.parts.flatMap(p => {
+      const r = this.rot(p.id), [bx, by] = this.s.at[p.id];
+      return p.pads.map(d => { const [dx, dy] = rotPad(p, d, r); return { part: p.id, n: d.n, net: d.net, x: bx + dx, y: by + dy }; });
+    });
+  }
   pad(part: string, n: string) { return this.pads().find(p => p.part === part && p.n === n)!; }
   nets() { return [...new Set(this.pads().filter(p => p.net).map(p => p.net))]; }
   /** Copper per layer: cell to nets. */
@@ -112,7 +128,7 @@ export class PcbCtx {
   allRouted() { return this.nets().every(n => this.routed(n)); }
   missing() { return this.nets().filter(n => !this.routed(n)); }
   apart(a: [string, string], b: [string, string]) { const p = this.pad(...a), q = this.pad(...b); return Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); }
-  box(id: string) { const p = this.ex.parts.find(p => p.id === id)!, [x, y] = this.s.at[id]; return { x, y, w: p.w, h: p.h }; }
+  box(id: string) { const p = this.ex.parts.find(p => p.id === id)!, [x, y] = this.s.at[id], { w, h } = rotDim(p, this.rot(id)); return { x, y, w, h }; }
   overlaps(): string[] {
     const out = new Set<string>(), ps = this.ex.parts;
     for (const a of ps) {

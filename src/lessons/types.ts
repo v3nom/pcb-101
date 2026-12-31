@@ -70,7 +70,7 @@ export class Ctx {
     return !this.sol.short && this.of("resistor").every(p => (this.sol.watts.get(p.id) ?? 0) <= (this.board.rating ?? 0.25) * 1.0001);
   }
 }
-export interface Check { label: string; test(c: Ctx): boolean }
+export interface Check { label: string; test(c: Ctx): boolean; now?(c: Ctx): string | undefined }
 export interface CircuitExercise {
   kind?: "circuit";
   title: string;
@@ -96,7 +96,7 @@ export interface TuneExercise {
   figure?: FigureName;
   demo: Demo;
   start: Record<string, number>;
-  checks: { label: string; test(v: Record<string, number>): boolean }[];
+  checks: { label: string; test(v: Record<string, number>): boolean; now?(v: Record<string, number>): string | undefined }[];
   hints: string[];
   solution: Record<string, number>;
   after: string;
@@ -119,3 +119,4 @@ export interface Lesson {
 export interface Module { id: string; title: string; tone: "yellow" | "sky" | "coral" | "mint" | "lilac" | "peach" | "aqua" | "rose"; lessons: Lesson[] }
 
 export const between = (x: number, lo: number, hi: number) => x >= lo && x <= hi;
+export const sayNum = (x: number, f: (n: number) => string) => (Number.isFinite(x) ? f(x) : undefined);

@@ -2,7 +2,7 @@ import { gpio, usb, pinNote, pins, pinWiring } from "./gadget";
 import { board, part, wires, type Board, type Part } from "../engine/board";
 import * as fmt from "../ui/format";
 import { wire, type NetPart, type NetsExercise } from "../nets";
-import { between, type Ctx, type Demo, type Module, type TuneExercise } from "./types";
+import { between, sayNum, type Ctx, type Demo, type Module, type TuneExercise } from "./types";
 
 const lock = { locked: true, fixed: true };
 const w = (path: string) => wires(path, { locked: true });
@@ -31,7 +31,7 @@ const ldo = (vin: number, name: string, drop: number, caps: [number | null, numb
 ], { gnd: [0, 3], rating: 1, time: { dt: 1e-4, speed: 0.02 } });
 const near = (c: Ctx, v: () => number) => c.of("capacitor").some(p => p.value >= 0.99e-6 && Math.abs(c.across(p.id) - v()) < 0.05);
 const ldoChecks = (vin: number) => [
-  { label: "The load gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Load"), 3.2, 3.4) },
+  { label: "The load gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Load"), 3.2, 3.4), now: (c: Ctx) => sayNum(c.across("Load"), fmt.volts) },
   { label: "At least 1 µF from input to ground", test: (c: Ctx) => near(c, () => vin) },
   { label: "At least 1 µF from output to ground", test: (c: Ctx) => between(c.across("Load"), 3.2, 3.4) && near(c, () => c.across("Load")) },
 ];
@@ -51,7 +51,8 @@ const chargeParts: NetPart[] = [
 const chargeChecks: NetsExercise["checks"] = [
   { label: "Charger runs from 5V, with VSS on ground", test: c => c.is({ "U2.VDD": "5V", "U2.VSS": "GND" }) },
   { label: "The cell's + is on VBAT and its − on ground", test: c => c.is({ "U2.VBAT": "BAT", "BT1.+": "BAT", "BT1.−": "GND" }) },
-  { label: "R3 sets a current of 100 to 250 mA", test: c => c.net("U2.PROG") === "PROG" && c.between("resistor", "PROG", "GND").some(r => between(1000 / c.value(r.id), 0.1, 0.25)) },
+  { label: "R3 sets a current of 100 to 250 mA", test: c => c.net("U2.PROG") === "PROG" && c.between("resistor", "PROG", "GND").some(r => between(1000 / c.value(r.id), 0.1, 0.25)),
+    now: c => { const r = c.between("resistor", "PROG", "GND")[0]; return r ? fmt.amps(1000 / c.value(r.id)) : undefined; } },
   { label: "One capacitor on 5V and one on BAT, both to ground", test: c => c.between("capacitor", "5V", "GND").length === 1 && c.between("capacitor", "BAT", "GND").length === 1 },
 ];
 const chargeDone = wire({ U2: "VDD=5V VSS=GND VBAT=BAT PROG=PROG", BT1: "+=BAT −=GND", R3: "1=PROG 2=GND", C1: "1=5V 2=GND", C2: "1=BAT 2=GND" }, { R3: 4700 });
@@ -76,9 +77,12 @@ const path = (usb: boolean, fet: "right" | "wrong" | "none", o: Partial<Part> = 
   fet === "none" ? [] : [part("pmos", fet === "right" ? "2,0 2,2" : "2,2 2,0", 0, o), ...wires("0,1 1,1 2,1", o), part("resistor", "1,1 1,2", 100000, o), ...wires("1,2 1,3", o)],
 ], { gnd: [0, 3], rating: 1 });
 const pathChecks = [
-  { label: "USB plugged in: the gadget gets at least 4.4 V", test: (c: Ctx) => c.of("pmos").length > 0 && c.when({ SW1: { closed: true } }).across("Gadget") >= 4.4 },
-  { label: "USB plugged in: nothing flows in or out of the cell", test: (c: Ctx) => c.of("pmos").length > 0 && c.when({ SW1: { closed: true } }).amps("BT2") < 0.001 },
-  { label: "USB unplugged: the gadget gets at least 3.6 V", test: (c: Ctx) => c.when({ SW1: { closed: false } }).across("Gadget") >= 3.6 },
+  { label: "USB plugged in: the gadget gets at least 4.4 V", test: (c: Ctx) => c.of("pmos").length > 0 && c.when({ SW1: { closed: true } }).across("Gadget") >= 4.4,
+    now: (c: Ctx) => sayNum(c.when({ SW1: { closed: true } }).across("Gadget"), fmt.volts) },
+  { label: "USB plugged in: nothing flows in or out of the cell", test: (c: Ctx) => c.of("pmos").length > 0 && c.when({ SW1: { closed: true } }).amps("BT2") < 0.001,
+    now: (c: Ctx) => sayNum(c.when({ SW1: { closed: true } }).amps("BT2"), fmt.amps) },
+  { label: "USB unplugged: the gadget gets at least 3.6 V", test: (c: Ctx) => c.when({ SW1: { closed: false } }).across("Gadget") >= 3.6,
+    now: (c: Ctx) => sayNum(c.when({ SW1: { closed: false } }).across("Gadget"), fmt.volts) },
 ];
 
 // ---- Runtime ----
@@ -154,6 +158,42 @@ export const module4: Module = {
         { h: "How much current?" },
         { p: "Espressif, the maker of the ESP32, asks for a 3.3 V supply that can give **at least 500 mA**, because of the radio's short bursts. Add your screen and buzzer on top." },
         { p: "A linear regulator wastes the difference as heat. A **buck converter** is a **switching regulator** that steps voltage down. It chops the input quickly and smooths it with a coil and capacitors. Efficiency varies with load. To maintain 3.3 V across the full 3.0 to 4.2 V cell range, a **buck-boost converter** can step voltage up as well as down. Our LDO trades that last bit of battery life for simplicity." },
+        { demo: {
+          label: "Buck converter vs. LDO heat (3.3 V out)", tip: "Raise the input voltage and compare how much heat each one wastes.",
+          controls: [
+            { kind: "slider", id: "vin", label: "Input voltage", min: 3.7, max: 12, step: 0.1, start: 5, show: fmt.volts },
+            { kind: "slider", id: "ma", label: "Load current", min: 50, max: 500, step: 50, start: 300, show: v => `${v} mA` },
+          ],
+          plot: v => {
+            const on = Math.min(1, 3.3 / v.vin);
+            const pts: [number, number][] = [];
+            for (let k = 0; k < 5; k++) {
+              pts.push([k, v.vin], [k + on, v.vin], [k + on, 0], [k + 1, 0]);
+            }
+            return {
+              title: "Buck switch waveform smoothed to 3.3 V",
+              x: { max: 5, label: "Switching cycles", ticks: [[0, "0"], [2.5, "2.5"], [5, "5"]] },
+              y: { max: 12.5, ticks: [[0, "0 V"], [3.3, "3.3 V"], [12, "12 V"]] },
+              lines: [
+                { label: "Chopped input", tone: "blue", pts },
+                { label: "Smoothed 3.3 V", tone: "coral", dash: true, pts: [[0, 3.3], [5, 3.3]] },
+              ],
+            };
+          },
+          bars: (_s, _b, v) => {
+            const amps = v.ma / 1000;
+            const ldoW = Math.max(0, (v.vin - 3.3) * amps);
+            const buckW = (3.3 * amps) * (1 / 0.88 - 1);
+            return [
+              { label: "LDO wasted heat", value: ldoW, max: 4.5, show: fmt.watts(ldoW), tone: "coral" },
+              { label: "Buck wasted heat (~88% eff.)", value: buckW, max: 4.5, show: fmt.watts(buckW), tone: "yellow" },
+            ];
+          },
+          readouts: (_s, _b, v) => [
+            { label: "Switch on-time", value: `${Math.round((3.3 / v.vin) * 100)}%` },
+            { label: "LDO efficiency", value: `${Math.round((3.3 / v.vin) * 100)}%` },
+          ],
+        } },
       ],
       predict: [
         { ask: "The cell is down to 3.6 V. The regulator needs 1.1 V of dropout. What comes out?", options: ["3.3 V", "About 2.5 V", "Nothing"], answer: 1, why: "It takes away at least 1.1 V: 3.6 − 1.1 = 2.5 V. Too low for an ESP32.",
@@ -268,7 +308,11 @@ export const module4: Module = {
       build: tune({
         title: "Make it last a week", goal: "Get at least **7 days** from the 500 mAh cell, with the screen at **50% or brighter** and fresh data at least **every 2 hours**.",
         demo: runtime("Your settings", "40 minutes of play a day is fixed."), start: { light: 100, sync: 15, idle: 0 },
-        checks: [{ label: "Lasts at least 7 days", test: v => day(v).days >= 7 }, { label: "Screen at 50% or more", test: v => v.light >= 50 }, { label: "Wi-Fi at least every 2 hours", test: v => v.sync <= 120 }],
+        checks: [
+          { label: "Lasts at least 7 days", test: v => day(v).days >= 7, now: v => `${day(v).days.toFixed(1)} days` },
+          { label: "Screen at 50% or more", test: v => v.light >= 50, now: v => `${v.light}%` },
+          { label: "Wi-Fi at least every 2 hours", test: v => v.sync <= 120, now: v => (v.sync < 60 ? `${v.sync} min` : `${+(v.sync / 60).toFixed(1)} h`) },
+        ],
         hints: ["Which bar is the longest? Deal with that one first.", "Choose deep sleep. Then use Wi-Fi every hour or so, and set the screen to around 60%."],
         solution: { light: 60, sync: 60, idle: 2 },
         after: "Sleep turned hours into days. After that, the screen and Wi-Fi are what's left to save on.",
@@ -276,7 +320,10 @@ export const module4: Module = {
       debug: tune({
         title: "Empty every other morning", goal: "This gadget already uses sleep, but it needs charging every few days. You want **at least 7 days**, without touching the screen, which must stay at **80%**.",
         demo: runtime("As delivered", "Read the bars before you change anything."), start: { light: 80, sync: 5, idle: 1 },
-        checks: [{ label: "Lasts at least 7 days", test: v => day(v).days >= 7 }, { label: "Screen stays at 80%", test: v => v.light === 80 }],
+        checks: [
+          { label: "Lasts at least 7 days", test: v => day(v).days >= 7, now: v => `${day(v).days.toFixed(1)} days` },
+          { label: "Screen stays at 80%", test: v => v.light === 80, now: v => `${v.light}%` },
+        ],
         hints: ["Two bars are longer than they need to be.", "Wi-Fi every 5 minutes costs as much as all the playing. Make it once an hour or less often, and go from light to deep sleep."],
         solution: { light: 80, sync: 90, idle: 2 },
         after: "Light sleep looks tiny at 2 mA, but it runs 23 hours a day. Small numbers times long hours win.",

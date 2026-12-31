@@ -1,0 +1,13 @@
+{
+  "name": "PCB 101 — Interactive Electronics Course",
+  "short_name": "PCB 101",
+  "description": "Learn electronics in the browser: 37 interactive lessons with live circuit simulations, from Ohm's law to your own ESP32-S3 board.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffcb3d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

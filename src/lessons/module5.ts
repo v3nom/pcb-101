@@ -2,7 +2,7 @@ import { bus, gpio, mic, screen, pins, pinNote, pinWiring } from "./gadget";
 import { board, part, wires, type Board, type Part } from "../engine/board";
 import * as fmt from "../ui/format";
 import { wire, type NetPart, type NetsExercise } from "../nets";
-import { between, type Ctx, type Demo, type Module, type TuneExercise } from "./types";
+import { between, sayNum, type Ctx, type Demo, type Module, type TuneExercise } from "./types";
 
 const lock = { locked: true, fixed: true };
 const w = (path: string) => wires(path, { locked: true });
@@ -126,7 +126,10 @@ export const module5: Module = {
         title: "Smooth it out", goal: "GPIO5 sends pulses at 1 kHz, on for 50%. Turn them into a steady **1.65 V** at the pad to the right of GPIO5, with less than **0.15 V** of ripple.",
         start: board(4, 4, [v33(), w("0,2 0,3 3,3")], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 1], kind: "output", level: 0.5, hertz: 1000, fixed: true }], time: { dt: 2.5e-5, speed: 0.01 } }),
         kit: [{ type: "wire" }, { type: "resistor", values: [100, 1000, 10000] }, { type: "capacitor", values: [1e-8, 1e-7, 1e-6] }], scope: { pads: [{ at: [3, 1], label: "Output" }], seconds: 0.02, volts: 3.3 },
-        checks: [{ label: "The output settles at 1.6 to 1.7 V", test: c => between(ripple(c).mid, 1.6, 1.7) }, { label: "Ripple under 0.15 V", test: c => ripple(c).size < 0.15 }],
+        checks: [
+          { label: "The output settles at 1.6 to 1.7 V", test: c => between(ripple(c).mid, 1.6, 1.7), now: c => sayNum(ripple(c).mid, fmt.volts) },
+          { label: "Ripple under 0.15 V", test: c => ripple(c).size < 0.15, now: c => sayNum(ripple(c).size, fmt.volts) },
+        ],
         hints: ["One pulse lasts 1 ms. The time constant should be about ten times longer.", "10 kΩ × 1 µF = 10 ms. The resistor goes from GPIO5 to the pad on its right, and the capacitor from there down towards ground."],
         solution: filter(10000, 1e-6),
         after: "You turned a switch into a voltage you can set. Cheap audio outputs work this way too, only much faster.",
@@ -134,7 +137,10 @@ export const module5: Module = {
       debug: tune({
         title: "A night light that annoys", goal: "This night light flickers and is far too bright. Make it a calm, steady glow: **10 to 30%** on average, and **at least 200 Hz**.",
         demo: wave("Night light settings", "Watch the average and check the frequency target.", { d: 90, f: 40 }), start: { d: 90, f: 40 },
-        checks: [{ label: "On average 10 to 30%", test: v => between(v.d, 10, 30) }, { label: "At least 200 pulses per second", test: v => v.f >= LIGHT_HZ }],
+        checks: [
+          { label: "On average 10 to 30%", test: v => between(v.d, 10, 30), now: v => `${v.d}%` },
+          { label: "At least 200 pulses per second", test: v => v.f >= LIGHT_HZ, now: v => fmt.hertz(v.f) },
+        ],
         hints: ["One slider sets brightness, the other flicker.", "Set the duty cycle to about 20% and the frequency to 1 kHz."], solution: { d: 20, f: 1000 },
         after: "Eyes are more sensitive in the dark, so 10% looks brighter than you'd expect. Real night lights often run below 5%.",
       }),
@@ -173,7 +179,10 @@ export const module5: Module = {
       debug: tune({
         title: "Fails when it's fast", goal: "At 100 kHz this bus works. At **400 kHz** the data is garbage. The line must rise within **300 ns**, and a chip may have to pull down at most **3 mA**.",
         demo: { ...riseDemo, label: "The bus at 400 kHz", tip: "Find a pull-up that meets both limits." }, start: { r: 3 },
-        checks: [{ label: "Rises within 300 ns", test: v => rise(PULLS[v.r]) <= 300e-9 }, { label: "At most 3 mA to pull down", test: v => 3.3 / PULLS[v.r] <= 3e-3 }],
+        checks: [
+          { label: "Rises within 300 ns", test: v => rise(PULLS[v.r]) <= 300e-9, now: v => fmt.seconds(rise(PULLS[v.r])) },
+          { label: "At most 3 mA to pull down", test: v => 3.3 / PULLS[v.r] <= 3e-3, now: v => fmt.amps(3.3 / PULLS[v.r]) },
+        ],
         hints: ["4.7 kΩ meets the 1000 ns limit at 100 kHz. Which way should you go for faster edges?", "4.7 kΩ takes about 400 ns, still too slow here. 1 kΩ needs 3.3 mA, slightly too much. That leaves 2.2 kΩ."], solution: { r: 2 },
         after: "Slow edges are the most common I²C problem. If a bus works at 100 kHz but not at 400, look at the pull-ups first.",
       }),

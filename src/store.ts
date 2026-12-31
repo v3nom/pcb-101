@@ -9,14 +9,16 @@ export interface Saved {
   solved: Record<string, true>;            // "lesson:build"
   drafts: Record<string, Part[]>;          // half-built circuits
   symbols: boolean;
+  volts: boolean;
+  bringup: Record<string, boolean>;        // first power-up checklist
 }
 const KEY = "pcb101";
-const empty = (): Saved => ({ v: 1, done: {}, step: {}, answers: {}, solved: {}, drafts: {}, symbols: false });
+const empty = (): Saved => ({ v: 1, done: {}, step: {}, answers: {}, solved: {}, drafts: {}, symbols: false, volts: false, bringup: {} });
 
 function clean(x: unknown): Saved | null {
   if (!x || typeof x !== "object" || (x as Saved).v !== 1) return null;
   const s = { ...empty(), ...(x as Saved) };
-  for (const k of ["done", "step", "answers", "solved", "drafts"] as const)
+  for (const k of ["done", "step", "answers", "solved", "drafts", "bringup"] as const)
     if (!s[k] || typeof s[k] !== "object") (s as any)[k] = {};
   return s;
 }

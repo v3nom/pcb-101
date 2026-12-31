@@ -1,7 +1,7 @@
 import { board, part, wires, type Board } from "../engine/board";
 import * as fmt from "../ui/format";
 import { track, via, type PcbCtx, type PcbExercise, type PcbPart, type PcbState } from "../pcb";
-import { between, type Ctx, type Demo, type Module } from "./types";
+import { between, sayNum, type Ctx, type Demo, type Module } from "./types";
 
 const lock = { locked: true, fixed: true };
 const w = (path: string) => wires(path, { locked: true });
@@ -46,7 +46,7 @@ const crossDone: PcbState = {
   at: crossAt, vias: [via("SDA", 3, 1), via("SDA", 12, 7)],
   tracks: [track("SCL", 0, "1,4 14,4"), track("SDA", 0, "1,1 3,1"), track("SDA", 1, "3,1 5,1 11,7 12,7"), track("SDA", 0, "12,7 14,7"), track("MOTION", 0, "1,7 3,9 14,9 15,8 15,2 14,1")],
 };
-const cross = { kind: "pcb" as const, cols: 17, rows: 11, parts: crossParts, can: { route: true, back: true }, checks: [...done, { label: "A connection uses the back between vias", test: (c: PcbCtx) => c.usesBack() }, { label: "At most 4 vias", test: (c: { s: PcbState }) => c.s.vias.length <= 4 }] };
+const cross = { kind: "pcb" as const, cols: 17, rows: 11, parts: crossParts, can: { route: true, back: true }, checks: [...done, { label: "A connection uses the back between vias", test: (c: PcbCtx) => c.usesBack() }, { label: "At most 4 vias", test: (c: { s: PcbState }) => c.s.vias.length <= 4, now: (c: { s: PcbState }) => `${c.s.vias.length} vias` }] };
 
 // ---- Power, ground, antenna ----
 const planeParts: PcbPart[] = [
@@ -129,11 +129,17 @@ export const module7: Module = {
         { ask: "The antenna sits in the middle of the board, with ground copper all around. What happens?", options: ["Better range", "Much worse range, or no connection", "Nothing"], answer: 1, why: "The copper catches the radio waves. It may still work across the table, and fail in the next room.", figure: "antenna" },
       ],
       build: { kind: "pcb", title: "Find a home for everything", goal: "Drag the parts into place. Only the distances in the checks matter, so there are many good answers.", cols: 20, rows: 16, parts: placeParts, can: { move: true }, start: at("U1@5,5 J1@8,6 U2@0,0 C1@15,1 C2@16,13 U3@1,12"),
-        checks: [antenna, socket, { label: "C2 is within 2 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 2 }, { label: "C1 is within 3 dots of the regulator's IN", test: c => c.apart(["C1", "1"], ["U2", "IN"]) <= 3 }, nothing],
+        checks: [antenna, socket,
+          { label: "C2 is within 2 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 2, now: c => `${c.apart(["C2", "1"], ["U1", "3V3"]).toFixed(1)} dots` },
+          { label: "C1 is within 3 dots of the regulator's IN", test: c => c.apart(["C1", "1"], ["U2", "IN"]) <= 3, now: c => `${c.apart(["C1", "1"], ["U2", "IN"]).toFixed(1)} dots` },
+          nothing],
         hints: ["Big things first: the ESP32 at the top, the socket at an edge. Then the small ones around them.", "ESP32 at the top right, its 3V3 pin facing left, with C2 just left of it. USB at the bottom left, the regulator above it, and C1 in between."],
         solution: placed, after: "Look at the dashed lines: power comes in at the bottom left and flows up to the ESP32. Now routing will be easy." },
       debug: { kind: "pcb", title: "Bad reception, odd readings", goal: "This layout connects to Wi-Fi only from one metre away, and the motion sensor drifts as the board warms up. Move the module, its capacitor and the sensor.", cols: 20, rows: 16, parts: placeParts, can: { move: true }, start: at("U1@8,5 J1@1,13 U2@1,8 C1@1,11 C2@4,8 U3@4,4"),
-        checks: [antenna, socket, { label: "The motion sensor is at least 8 dots from the regulator", test: c => c.apart(["U3", "VDD"], ["U2", "OUT"]) >= 8 }, { label: "C2 stays within 3 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 3 }, nothing],
+        checks: [antenna, socket,
+          { label: "The motion sensor is at least 8 dots from the regulator", test: c => c.apart(["U3", "VDD"], ["U2", "OUT"]) >= 8, now: c => `${c.apart(["U3", "VDD"], ["U2", "OUT"]).toFixed(1)} dots` },
+          { label: "C2 stays within 3 dots of the ESP32's 3V3 pin", test: c => c.apart(["C2", "1"], ["U1", "3V3"]) <= 3, now: c => `${c.apart(["C2", "1"], ["U1", "3V3"]).toFixed(1)} dots` },
+          nothing],
         hints: ["What does the antenna need? And what's warm on this board?", "Move the ESP32 to the top edge, and take C2 along with it. Then put the sensor in the bottom right corner."],
         solution: placed, after: "Neither problem is visible in the schematic, and no rule check finds them. Placement is where experience shows, and now you have some." },
       recap: ["Edges and antenna first, then chips, then small parts.", "Decoupling capacitors touch their pin, nearly.", "Short dashed lines, few crossings."],
@@ -214,14 +220,22 @@ export const module7: Module = {
       build: {
         kind: "tune", title: "Set the rules", goal: "The factory needs gaps of at least **0.15 mm** and holes of at least **0.3 mm**. Your 1 A power tracks shouldn't warm up by more than **5 °C**. Don't make tracks wider than 0.8 mm, or they won't fit.",
         demo: rules, start: { w: 0.1, g: 0.05, h: 0.1 },
-        checks: [{ label: "Power tracks warm up by 5 °C or less", test: v => warm(1, v.w) <= 5 }, { label: "Power tracks no wider than 0.8 mm", test: v => v.w <= 0.8001 }, { label: "Gaps the factory can make", test: v => v.g >= 0.1499 }, { label: "Holes the factory can drill", test: v => v.h >= 0.2999 }],
+        checks: [
+          { label: "Power tracks warm up by 5 °C or less", test: v => warm(1, v.w) <= 5, now: v => `${warm(1, v.w) >= 40 ? "over 40" : warm(1, v.w).toFixed(1)} °C` },
+          { label: "Power tracks no wider than 0.8 mm", test: v => v.w <= 0.8001, now: v => `${v.w.toFixed(2)} mm` },
+          { label: "Gaps the factory can make", test: v => v.g >= 0.1499, now: v => `${v.g.toFixed(2)} mm` },
+          { label: "Holes the factory can drill", test: v => v.h >= 0.2999, now: v => `${v.h.toFixed(1)} mm` },
+        ],
         hints: ["Start with the width and watch the curve. Then the two factory limits.", "0.5 mm wide, with 0.2 mm gaps and 0.3 mm holes, is a comfortable choice."],
         solution: { w: 0.5, g: 0.2, h: 0.3 }, after: "With a bit of reserve everywhere, any factory can make it. Only go to the limits when you have to.",
       },
       debug: {
         title: "First power-up", goal: "Here a 33 Ω resistor limits a short on a 3.3 V supply to 100 mA. The board reads **almost nothing** instead of about 3.25 V. Somewhere there's a **solder bridge**. Find it with the voltmeter and remove it.",
         start: bench(true), kit: [{ type: "wire" }], meter: { red: [3, 0], black: [0, 3] },
-        checks: [{ label: "The board gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Board"), 3.2, 3.4) }, { label: "The supply gives less than 50 mA", test: (c: Ctx) => c.amps("BT1") > 0.001 && c.amps("BT1") < 0.05 }],
+        checks: [
+          { label: "The board gets 3.2 to 3.4 V", test: (c: Ctx) => between(c.across("Board"), 3.2, 3.4), now: (c: Ctx) => sayNum(c.across("Board"), fmt.volts) },
+          { label: "The supply gives less than 50 mA", test: (c: Ctx) => c.amps("BT1") > 0.001 && c.amps("BT1") < 0.05, now: (c: Ctx) => sayNum(c.amps("BT1"), fmt.amps) },
+        ],
         hints: ["The rail and ground are at almost the same voltage. Which piece of wire joins the two?", "The middle column runs down to ground. Remove the horizontal wire from there to the top of the capacitor."],
         solution: bench(false), after: "Look, measure, think, change one thing, measure again. You'll do exactly this on your real board, and now you know what to expect. Well done. You've gone from a battery and a lamp to a circuit board.",
       },

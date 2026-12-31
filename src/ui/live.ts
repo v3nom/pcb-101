@@ -6,10 +6,12 @@ export interface ScopeSpec { pads: { at: Pt; label: string }[]; seconds: number;
 export interface Trace { t: number; rows: number[][] }
 
 /** The board's readings: solved once if it's still, or stepped every frame if it moves. */
-export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): { sol: Solution; trace: Trace } {
+export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec, paused = false): { sol: Solution; trace: Trace; restart(): void } {
   const alive = moves(b);
   const still = useMemo(() => (alive ? null : solve(b, meter)), [b, meter, alive]);
   const live = useRef<Live | null>(null), trace = useRef<Trace>({ t: 0, rows: [] });
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const [, draw] = useState(0);
   if (alive) {
     if (!live.current) live.current = new Live(b, meter);
@@ -22,6 +24,13 @@ export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): {
   if (live.current && at.current !== meter) live.current.change(b, meter);
   at.current = meter;
 
+  const restart = () => {
+    if (!live.current) return;
+    live.current.restart();
+    trace.current = { t: 0, rows: [] };
+    draw(n => n + 1);
+  };
+
   useEffect(() => {
     if (!alive) return;
     let raf = 0, last = performance.now(), odd = false;
@@ -29,7 +38,7 @@ export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       odd = !odd;
-      if (odd || document.hidden) return;
+      if (odd || document.hidden || pausedRef.current) { last = now; return; }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const l = live.current, tr = trace.current;
@@ -46,5 +55,5 @@ export function useSolution(b: Board, meter: Meter | null, scope?: ScopeSpec): {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [alive]);
-  return { sol: still ?? live.current!.last, trace: trace.current };
+  return { sol: still ?? live.current!.last, trace: trace.current, restart };
 }

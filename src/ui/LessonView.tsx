@@ -6,6 +6,7 @@ import { ICONS, Icon, Rich, tie, useSaved } from "./bits";
 import { Figure } from "./figures";
 import { DemoView } from "./DemoView";
 import { ExerciseView } from "./ExerciseView";
+import { GlossaryView } from "./GlossaryView";
 
 const STEPS = ["Read", "Predict", "Build", "Debug", "Recap"];
 
@@ -40,6 +41,7 @@ function Ask({ q, id, symbols }: { q: Question; id: string; symbols: boolean }) 
 export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string; go(id: string | null): void }) {
   const saved = useSaved();
   const [step, setStep] = useState(() => Math.min(4, saved.done[lesson.id] ? 0 : saved.step[lesson.id] ?? 0));
+  const [showGloss, setShowGloss] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const at = lessons.findIndex(l => l.lesson === lesson), next = lessons[at + 1]?.lesson;
   const open = (n: number) => {
@@ -60,6 +62,7 @@ export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string;
       <header class="bar">
         <button type="button" class="square" aria-label="All lessons" onClick={() => go(null)}><Icon d={ICONS.back} /></button>
         <nav aria-label="Lesson steps"><ol>{STEPS.map((s, i) => <li key={s}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => open(i)}>{s}</button></li>)}</ol></nav>
+        <button type="button" class="bar-gloss" onClick={() => setShowGloss(true)} aria-label="Open glossary and formulas">Glossary</button>
       </header>
       <div ref={top} tabIndex={-1} class="top" />
       {step === 0 && <div class="field"><div class="wrap"><h1>{lesson.title}</h1><p>{lesson.board}</p></div></div>}
@@ -81,6 +84,7 @@ export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string;
           : next ? <button type="button" class="main" onClick={() => go(next.id)}>Next: {next.title}</button>
           : <button type="button" class="main" onClick={() => go(null)}>Back to the map</button>}
       </div></footer>
+      {showGloss && <GlossaryView onClose={() => setShowGloss(false)} onOpenLesson={id => go(id)} />}
     </div>
   );
 }

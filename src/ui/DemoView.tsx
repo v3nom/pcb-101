@@ -83,8 +83,9 @@ export function DemoView({ demo, symbols, frozen, vals: outer, onVals }: { demo:
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [meter, setMeter] = useState<Meter | null>(demo.meter ?? null);
   const [probe, setProbe] = useState<"red" | "black">("red");
+  const [paused, setPaused] = useState(false);
   const b = useMemo(() => demo.make ? withPins(withParts(demo.make(vals), Object.fromEntries(Object.entries(closed).map(([k, v]) => [k, { closed: v }]))), levels) : EMPTY, [demo, vals, closed, levels]);
-  const { sol, trace } = useSolution(b, frozen ? null : meter, demo.scope);
+  const { sol, trace, restart } = useSolution(b, frozen ? null : meter, demo.scope, paused);
   if (frozen) return <div class="demo frozen"><div class="demo-board"><BoardView board={b} sol={NOTHING} symbols={symbols} label={demo.label} frozen /></div></div>;
   const reads = demo.readouts?.(sol, b, vals), bars = demo.bars?.(sol, b, vals);
   return (
@@ -109,7 +110,7 @@ export function DemoView({ demo, symbols, frozen, vals: outer, onVals }: { demo:
           <div key={x.label}><span>{x.label}</span><b>{x.show}</b><i><u class={x.tone} style={{ width: `${Math.max(0, Math.min(100, (x.value / x.max) * 100))}%` }} /></i></div>
         ))}</div>}
         {reads && <dl class="reads">{reads.map(r => <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>}
-        {demo.scope && <Scope spec={demo.scope} trace={trace} speed={b.time?.speed ?? 1} />}
+        {demo.scope && <Scope spec={demo.scope} trace={trace} speed={b.time?.speed ?? 1} paused={paused} onPause={() => setPaused(p => !p)} onRestart={() => { setPaused(false); restart(); }} />}
         {demo.profile && <Profile points={demo.profile.map(p => ({ label: p.label, v: sol.volts.get(key(p.at)) ?? 0 }))} />}
         {demo.trace && <Trace pin={demo.trace} state={sol.pins.get(demo.trace)?.state ?? "floating"} />}
       </div>

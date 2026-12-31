@@ -7,7 +7,7 @@ import { Figure } from "./figures";
 /** What every exercise shares: goal, checks, help, and the bench beside them. */
 export function ExShell(p: {
   ex: { title: string; goal: string; figure?: FigureName; checks: { label: string }[]; hints: string[]; after: string };
-  passed: boolean[]; children: ComponentChildren;
+  passed: boolean[]; actual?: (string | undefined)[]; children: ComponentChildren;
   onWrong?(): void; onSolution(): void;
 }) {
   const [hints, setHints] = useState(0);
@@ -18,7 +18,12 @@ export function ExShell(p: {
         <h2>{p.ex.title}</h2>
         <p class="goal"><Rich t={p.ex.goal} /></p>
         {p.ex.figure && <Figure name={p.ex.figure} />}
-        <ul class="checks" aria-live="polite">{p.ex.checks.map((k, i) => <li key={k.label} class={p.passed[i] ? "ok" : ""}><Icon d={p.passed[i] ? ICONS.tick : "M12 12h.01"} /><span>{tie(k.label)}</span></li>)}</ul>
+        <ul class="checks" aria-live="polite">{p.ex.checks.map((k, i) => (
+          <li key={k.label} class={p.passed[i] ? "ok" : ""}>
+            <Icon d={p.passed[i] ? ICONS.tick : "M12 12h.01"} />
+            <span>{tie(k.label)}{!p.passed[i] && p.actual?.[i] && <small class="now"> — now {p.actual[i]}</small>}</span>
+          </li>
+        ))}</ul>
       </div>
       <div class="ex-bench">{p.children}</div>
       <div class="ex-help">

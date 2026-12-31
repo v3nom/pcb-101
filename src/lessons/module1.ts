@@ -1,6 +1,6 @@
 import { board, part, wires, type Board, type Part } from "../engine/board";
 import * as fmt from "../ui/format";
-import { between, type Module } from "./types";
+import { between, sayNum, type Module } from "./types";
 
 const lock = { locked: true, fixed: true };
 const lamp = (at: string, extra: Partial<Part> = {}) => part("lamp", at, 100, { ...lock, ...extra });
@@ -139,7 +139,7 @@ export const module1: Module = {
         kit: [{ type: "wire" }, { type: "battery", values: [1.5] }],
         meter: { red: [3, 1], black: [3, 2] },
         checks: [
-          { label: "Lamp gets 4.5 V", test: c => between(c.across("LA1"), 4.4, 4.6) },
+          { label: "Lamp gets 4.5 V", test: c => between(c.across("LA1"), 4.4, 4.6), now: c => sayNum(c.across("LA1"), fmt.volts) },
           { label: "No short circuit", test: c => !c.sol.short && c.amps("LA1") > 0.001 },
         ],
         hints: ["Three cells of 1.5 V in line make 4.5 V, if they all point the same way.",
@@ -152,7 +152,7 @@ export const module1: Module = {
         start: { ...threeCells(true), gnd: [0, 3] },
         kit: [{ type: "wire" }, { type: "battery", values: [1.5] }],
         meter: { red: [3, 1], black: [3, 2] },
-        checks: [{ label: "Lamp gets 4.5 V", test: c => between(c.across("LA1"), 4.4, 4.6) }],
+        checks: [{ label: "Lamp gets 4.5 V", test: c => between(c.across("LA1"), 4.4, 4.6), now: c => sayNum(c.across("LA1"), fmt.volts) }],
         hints: ["Leave the black probe on the bottom pad and climb the stack with the red one. The voltage should rise at every cell.",
           "The middle cell takes 1.5 V away instead of adding it. Select it and tap Flip."],
         solution: { ...threeCells(false), gnd: [0, 3] },
@@ -202,7 +202,7 @@ export const module1: Module = {
         title: "Set the current", goal: "Pick a resistor so that about **10 mA** flows from the 5 V supply. Within 10% is close enough.",
         start: board(4, 4, [part("battery", "0,2 0,1", 5, { ...lock, name: "5 V" }), wires("0,1 0,0 3,0 3,1", { locked: true }), wires("3,2 3,3 0,3 0,2", { locked: true })]),
         kit: [{ type: "resistor", values: E12 }],
-        checks: [{ label: "Current is 9 to 11 mA", test: c => between(c.amps("BT1"), 0.009, 0.011) }],
+        checks: [{ label: "Current is 9 to 11 mA", test: c => between(c.amps("BT1"), 0.009, 0.011), now: c => sayNum(c.amps("BT1"), fmt.amps) }],
         hints: ["You know the voltage and the current you want. R = V ÷ I.", "5 V ÷ 10 mA = 500 Ω. 470 Ω is the nearest value in our kit. Check the current."],
         solution: ohmLoop(5, 470),
         after: "500 Ω was the ideal and 470 Ω gives 10.6 mA. Real parts vary by a few percent anyway, so “close” is normal in electronics.",
@@ -211,7 +211,7 @@ export const module1: Module = {
         title: "Ten times too much", goal: "The design says 2.2 mA should flow from 3.3 V. The meter says 22 mA. Tap R1, work out what went wrong, and fix it.",
         start: ohmLoop(3.3, 150),
         kit: [{ type: "resistor", values: [15, 150, 1500, 15000, 150000] }],
-        checks: [{ label: "Current is about 2.2 mA", test: c => between(c.amps("BT1"), 0.002, 0.0024) }],
+        checks: [{ label: "Current is about 2.2 mA", test: c => between(c.amps("BT1"), 0.002, 0.0024), now: c => sayNum(c.amps("BT1"), fmt.amps) }],
         hints: ["What resistance gives 2.2 mA from 3.3 V? Volts ÷ milliamps = kilohms.", "It should be 1.5 kΩ, but someone fitted 150 Ω. Select R1 and change its value."],
         solution: ohmLoop(3.3, 1500),
         after: "On 150 Ω the third band is brown, and on 1.5 kΩ it's red. Being off by exactly ten times nearly always means one zero too many or too few, so check the third band.",
@@ -257,7 +257,7 @@ export const module1: Module = {
         title: "Only one value left", goal: "You have a pile of 1 kΩ resistors and nothing else. Draw exactly **2 mA** from the 3 V battery.",
         start: board(4, 4, [part("battery", "0,2 0,1", 3, lock)]),
         kit: [{ type: "wire" }, { type: "resistor", values: [1000] }],
-        checks: [{ label: "Battery gives 2 mA", test: c => between(c.amps("BT1"), 0.00194, 0.00206) }],
+        checks: [{ label: "Battery gives 2 mA", test: c => between(c.amps("BT1"), 0.00194, 0.00206), now: c => sayNum(c.amps("BT1"), fmt.amps) }],
         hints: ["3 V ÷ 2 mA = 1.5 kΩ. How do you make 1.5 out of ones?", "1.5 = 1 + 0.5, and two 1 kΩ side by side make 0.5 kΩ. So put one resistor in line with a pair in parallel."],
         solution: board(4, 4, [part("battery", "0,2 0,1", 3, lock), wires("0,1 0,0"), part("resistor", "0,0 1,0", 1000), wires("1,0 3,0"),
           part("resistor", "2,0 2,1", 1000), part("resistor", "3,0 3,1", 1000), wires("2,1 2,3"), wires("3,1 3,3 0,3 0,2")]),
@@ -269,8 +269,8 @@ export const module1: Module = {
           wires("3,2 2,2"), wires("2,1 1,1 1,3 0,3 0,2")]),
         kit: [{ type: "wire" }],
         checks: [
-          { label: "First lamp gets 3 V", test: c => between(c.across("LA1"), 2.9, 3.1) },
-          { label: "Second lamp gets 3 V", test: c => between(c.across("LA2"), 2.9, 3.1) },
+          { label: "First lamp gets 3 V", test: c => between(c.across("LA1"), 2.9, 3.1), now: c => sayNum(c.across("LA1"), fmt.volts) },
+          { label: "Second lamp gets 3 V", test: c => between(c.across("LA2"), 2.9, 3.1), now: c => sayNum(c.across("LA2"), fmt.volts) },
         ],
         hints: ["Trace the path from +. How many lamps does the same current go through before it's back?",
           "They're in series, so each gets 1.5 V. Both tops need to reach +, and both bottoms need to reach −. Start by removing the wire on the left of the first lamp's top."],
@@ -319,8 +319,8 @@ export const module1: Module = {
         start: board(4, 4, [part("battery", "0,2 0,1", 5, { ...lock, name: "5 V" })], { rating: 0.125 }),
         kit: [{ type: "wire" }, { type: "resistor", values: [47, 100, 220, 470] }],
         checks: [
-          { label: "Current is 45 to 55 mA", test: c => between(c.amps("BT1"), 0.045, 0.055) },
-          { label: "Every resistor stays under 125 mW", test: c => c.amps("BT1") > 0.001 && c.cool },
+          { label: "Current is 45 to 55 mA", test: c => between(c.amps("BT1"), 0.045, 0.055), now: c => sayNum(c.amps("BT1"), fmt.amps) },
+          { label: "Every resistor stays under 125 mW", test: c => c.amps("BT1") > 0.001 && c.cool, now: c => { const w = Math.max(0, ...c.of("resistor").map(p => c.sol.watts.get(p.id) ?? 0)); return c.sol.short ? "short circuit" : w > 0 ? `hottest ${fmt.watts(w)}` : undefined; } },
         ],
         hints: ["One 100 Ω resistor gives the right current, but it would have to burn 5 V × 50 mA = 250 mW on its own. Share the heat.",
           "Two 220 Ω resistors in parallel act like 110 Ω, and each one takes half the heat."],
@@ -332,8 +332,8 @@ export const module1: Module = {
         start: board(4, 4, [part("battery", "0,2 0,1", 9, lock), wires("0,1 0,0 1,0"), part("resistor", "1,0 2,0", 47), wires("2,0 3,0 3,1"), lamp("3,1 3,2"), wires("3,2 3,3 0,3 0,2")], { rating: 0.125 }),
         kit: [{ type: "wire" }, { type: "resistor", values: [47, 100, 220, 470] }],
         checks: [
-          { label: "Lamp gets about 3 V", test: c => between(c.across("LA1"), 2.7, 3.3) },
-          { label: "Every resistor stays under 125 mW", test: c => c.amps("BT1") > 0.001 && c.cool },
+          { label: "Lamp gets about 3 V", test: c => between(c.across("LA1"), 2.7, 3.3), now: c => sayNum(c.across("LA1"), fmt.volts) },
+          { label: "Every resistor stays under 125 mW", test: c => c.amps("BT1") > 0.001 && c.cool, now: c => { const w = Math.max(0, ...c.of("resistor").map(p => c.sol.watts.get(p.id) ?? 0)); return c.sol.short ? "short circuit" : w > 0 ? `hottest ${fmt.watts(w)}` : undefined; } },
         ],
         hints: ["The lamp uses 30 mA at 3 V. The other 6 V has to drop across the resistor. What value is that, and how much heat?",
           "6 V ÷ 30 mA = 200 Ω, but that makes 180 mW, too much for one. Use two 100 Ω in series: remove a wire next to R1 and put the second one there."],

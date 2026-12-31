@@ -1,7 +1,7 @@
 import { board, part, wires, withParts, type Board, type Part, type Pt } from "../engine/board";
 import { record } from "../engine/engine";
 import * as fmt from "../ui/format";
-import { between, type Ctx, type Demo, type Module } from "./types";
+import { between, sayNum, type Ctx, type Demo, type Module } from "./types";
 
 const lock = { locked: true, fixed: true };
 const supply = (v: number, name: string, at = "0,2 0,1") => part("battery", at, v, { ...lock, name });
@@ -24,8 +24,10 @@ function dip(c: Ctx) {
   return ok ? low : 0;
 }
 const gapChecks = [
-  { label: "The load gets a steady 3.3 V", test: (c: Ctx) => { let v = 0; return c.of("capacitor").length > 0 && c.allClosed(false).across("LA1") < 0.1 && c.allClosed(true).run({ seconds: 1.5, dt: 2e-3 }, s => { v = across(s); }) && v > 3.2; } },
-  { label: "It stays above 3.0 V through a 10 ms gap", test: (c: Ctx) => c.allClosed(false).across("LA1") < 0.1 && dip(c) >= 3 },
+  { label: "The load gets a steady 3.3 V", test: (c: Ctx) => { let v = 0; return c.of("capacitor").length > 0 && c.allClosed(false).across("LA1") < 0.1 && c.allClosed(true).run({ seconds: 1.5, dt: 2e-3 }, s => { v = across(s); }) && v > 3.2; },
+    now: (c: Ctx) => { let v = NaN; if (c.allClosed(true).run({ seconds: 1.5, dt: 2e-3 }, s => { v = across(s); })) return sayNum(v, fmt.volts); return undefined; } },
+  { label: "It stays above 3.0 V through a 10 ms gap", test: (c: Ctx) => c.allClosed(false).across("LA1") < 0.1 && dip(c) >= 3,
+    now: (c: Ctx) => c.allClosed(false).across("LA1") < 0.1 ? sayNum(dip(c), fmt.volts) : undefined },
 ];
 
 // ---- RC timing ----
@@ -42,8 +44,10 @@ function wakes(c: Ctx) {
   return { at, end };
 }
 const rcChecks = [
-  { label: "EN ends up HIGH and stays there", test: (c: Ctx) => wakes(c).end > 2.475 },
-  { label: "It gets there 5 to 50 ms after power-on", test: (c: Ctx) => { const x = wakes(c); return x.end > 2.475 && between(x.at, 0.005, 0.05); } },
+  { label: "EN ends up HIGH and stays there", test: (c: Ctx) => wakes(c).end > 2.475,
+    now: (c: Ctx) => sayNum(wakes(c).end, fmt.volts) },
+  { label: "It gets there 5 to 50 ms after power-on", test: (c: Ctx) => { const x = wakes(c); return x.end > 2.475 && between(x.at, 0.005, 0.05); },
+    now: (c: Ctx) => { const x = wakes(c); return Number.isFinite(x.at) ? fmt.seconds(x.at) : "never HIGH"; } },
 ];
 
 // ---- LEDs ----
@@ -52,7 +56,8 @@ const ledPin = (r: number, flip = false, level = 1, o: Partial<Part> = {}): Boar
 ], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 1], kind: "output", level }] });
 const ledAmps = (c: Ctx) => Math.max(0, ...c.of("led").map(p => c.sol.amps.get(p.id) ?? 0));
 const ledChecks = [
-  { label: "GPIO5 HIGH: the LED gets 4 to 7 mA", test: (c: Ctx) => between(ledAmps(c.pins({ GPIO5: 1 })), 0.004, 0.007) },
+  { label: "GPIO5 HIGH: the LED gets 4 to 7 mA", test: (c: Ctx) => between(ledAmps(c.pins({ GPIO5: 1 })), 0.004, 0.007),
+    now: (c: Ctx) => c.of("led").length ? sayNum(ledAmps(c.pins({ GPIO5: 1 })), fmt.amps) : undefined },
   { label: "GPIO5 LOW: the LED is dark", test: (c: Ctx) => c.of("led").length > 0 && ledAmps(c.pins({ GPIO5: 0 })) < 1e-5 },
 ];
 const ledLoop = (r: number | null, flip = false): Board => board(4, 4, [
@@ -66,9 +71,11 @@ const npn = (rb: number, level: number, flip = false, o: Partial<Part> = {}): Bo
 ], { gnd: [0, 3], pins: [{ id: "GPIO5", at: [2, 2], kind: "output", level }] });
 const pinAmps = (c: Ctx, at: Pt) => Math.abs((3.3 - c.volts(at)) / 30);
 const npnChecks = [
-  { label: "GPIO5 HIGH: the lamp gets at least 4.5 V", test: (c: Ctx) => c.pins({ GPIO5: 1 }).across("LA1") >= 4.5 },
+  { label: "GPIO5 HIGH: the lamp gets at least 4.5 V", test: (c: Ctx) => c.pins({ GPIO5: 1 }).across("LA1") >= 4.5,
+    now: (c: Ctx) => sayNum(c.pins({ GPIO5: 1 }).across("LA1"), fmt.volts) },
   { label: "GPIO5 LOW: the lamp is dark", test: (c: Ctx) => c.of("npn").length > 0 && c.pins({ GPIO5: 0 }).across("LA1") < 0.2 },
-  { label: "GPIO5 gives less than 5 mA", test: (c: Ctx) => c.of("npn").length > 0 && pinAmps(c.pins({ GPIO5: 1 }), [2, 2]) < 0.005 },
+  { label: "GPIO5 gives less than 5 mA", test: (c: Ctx) => c.of("npn").length > 0 && pinAmps(c.pins({ GPIO5: 1 }), [2, 2]) < 0.005,
+    now: (c: Ctx) => c.of("npn").length ? sayNum(pinAmps(c.pins({ GPIO5: 1 }), [2, 2]), fmt.amps) : undefined },
 ];
 
 const buzzer = (diode: "none" | "right" | "wrong", level: number, o: Partial<Part> = {}): Board => board(4, 4, [
@@ -84,9 +91,11 @@ function kick(b: Board) {
 let kicks: { without: number; with: number } | null = null;
 const seen = () => (kicks ??= { without: kick(buzzer("none", 0)).volts, with: kick(buzzer("right", 0)).volts });
 const buzzerChecks = [
-  { label: "GPIO5 HIGH: the buzzer gets at least 4.5 V", test: (c: Ctx) => { const x = c.pins({ GPIO5: 1 }); return x.across("BZ1") >= 4.5 && x.amps("BT1") < 0.5; } },
+  { label: "GPIO5 HIGH: the buzzer gets at least 4.5 V", test: (c: Ctx) => { const x = c.pins({ GPIO5: 1 }); return x.across("BZ1") >= 4.5 && x.amps("BT1") < 0.5; },
+    now: (c: Ctx) => { const x = c.pins({ GPIO5: 1 }); return x.sol.short ? "short circuit" : sayNum(x.across("BZ1"), fmt.volts); } },
   { label: "GPIO5 LOW: the buzzer is silent", test: (c: Ctx) => c.of("nmos").length > 0 && c.pins({ GPIO5: 0 }).across("BZ1") < 0.2 },
-  { label: "No spike above 10 V when it switches off", test: (c: Ctx) => { if (!c.of("nmos").length || c.sol.short) return false; const k = kick(c.board); return k.volts < 10 && k.amps < 0.5; } },
+  { label: "No spike above 10 V when it switches off", test: (c: Ctx) => { if (!c.of("nmos").length || c.sol.short) return false; const k = kick(c.board); return k.volts < 10 && k.amps < 0.5; },
+    now: (c: Ctx) => { if (!c.of("nmos").length || c.sol.short) return undefined; const k = kick(c.board); return Number.isFinite(k.volts) ? `${Math.round(k.volts)} V spike` : undefined; } },
 ];
 
 const charging: Demo = {

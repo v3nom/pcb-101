@@ -30,6 +30,10 @@ interface Props {
   onPin?(id: string, level: number): void;
   /** Hide everything that would give the answer away. */
   frozen?: boolean;
+  /** Label every connected pad with its voltage. */
+  showVolts?: boolean;
+  /** Optional override when a pad is tapped (e.g. picking a scope probe pad). */
+  onPad?(pt: Pt): void;
 }
 
 const LEFT = 32, TOP = 34;
@@ -189,6 +193,7 @@ export function BoardView(props: Props) {
     if (s.path.length > 1) { edit!.onWire(s.path); return; }
     if (s.moved) return;
     const pad = padNear(s.x, s.y, 15);
+    if (props.onPad && pad) { props.onPad(pad); return; }
     if (meter && props.onMeter && pad) { props.onMeter({ ...meter, [props.probe ?? "red"]: pad }); return; }
     if (props.onPin) for (const pin of board.pins ?? []) {
       const c = pos(pin.at);
@@ -316,6 +321,18 @@ export function BoardView(props: Props) {
       })}
 
       {props.marks?.pads.map(p => <circle key={key(p)} cx={pos(p).x} cy={pos(p).y} r="16" class="mark" />)}
+
+      {props.showVolts && !props.frozen && !sol.short && [...sol.volts.entries()].map(([k, v]) => {
+        if (v === null) return null;
+        const p = unkey(k), c = pos(p);
+        const label = Math.abs(v) < 0.005 ? "0 V" : `${v.toFixed(Math.abs(v) < 10 ? 2 : 1)} V`;
+        return (
+          <g key={"v" + k} class="pad-v" transform={`translate(${c.x} ${c.y - 14})`}>
+            <rect x="-22" y="-11" width="44" height="17" rx="6" fill="#2b2650" opacity=".88" />
+            <text x="0" y="1" text-anchor="middle" fill="#fff">{label}</text>
+          </g>
+        );
+      })}
 
       {meter && (["black", "red"] as const).map(w => {
         const t = pos(meter[w]), h = handle(w);

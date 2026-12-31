@@ -26,7 +26,7 @@ export interface NetsExercise {
   fixed?: string[];
   /** Pins that may stay empty. */
   spare?: string[];
-  checks: { label: string; test(c: NetCtx): boolean }[];
+  checks: { label: string; test(c: NetCtx): boolean; now?(c: NetCtx): string | undefined }[];
   hints: string[];
   solution: Wiring;
   after: string;

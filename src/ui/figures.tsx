@@ -83,6 +83,53 @@ const FIGURES = {
   symbols: () => <Symbols list={SYMBOLS} />,
   symbols2: () => <Symbols list={SYMBOLS2} />,
   schematic: () => <Schematic />,
+  breadboard: () => (
+    <figure class="schematic">
+      <svg viewBox="0 0 340 168" role="img" aria-label="A breadboard with red positive and blue ground rails along the top and bottom, five-hole connected columns in the middle, and a centre trench separating the top and bottom halves">
+        <rect x="12" y="10" width="316" height="148" rx="10" fill="#fbf9f3" stroke={INK} stroke-width="2.5" />
+        {/* Top power rails */}
+        <line x1="26" y1="24" x2="314" y2="24" stroke="#e4483b" stroke-width="2.5" opacity=".75" />
+        <line x1="26" y1="36" x2="314" y2="36" stroke="#3d7ff0" stroke-width="2.5" opacity=".75" />
+        <T x={18} y={28} b fill="#e4483b">+</T><T x={18} y={40} b fill="#3d7ff0">−</T>
+        {/* Bottom power rails */}
+        <line x1="26" y1="132" x2="314" y2="132" stroke="#e4483b" stroke-width="2.5" opacity=".75" />
+        <line x1="26" y1="144" x2="314" y2="144" stroke="#3d7ff0" stroke-width="2.5" opacity=".75" />
+        <T x={18} y={136} b fill="#e4483b">+</T><T x={18} y={148} b fill="#3d7ff0">−</T>
+        {/* Centre trench */}
+        <rect x="24" y="79" width="292" height="10" rx="3" fill="#e6e2ef" />
+        {/* Highlight one connected top & bottom strip */}
+        <rect x="81" y="46" width="12" height="31" rx="4" fill="#ffe9b0" stroke="#e8a90c" stroke-width="1.5" />
+        <rect x="81" y="91" width="12" height="31" rx="4" fill="#d5f3e2" stroke="#1f9d6b" stroke-width="1.5" />
+        {/* Columns of 5 holes */}
+        {[...Array(16)].map((_, col) => {
+          const x = 35 + col * 18;
+          return (
+            <g key={col}>
+              <circle cx={x} cy={24} r="2.2" fill="#6f6a87" />
+              <circle cx={x} cy={36} r="2.2" fill="#6f6a87" />
+              <circle cx={x} cy={132} r="2.2" fill="#6f6a87" />
+              <circle cx={x} cy={144} r="2.2" fill="#6f6a87" />
+              {[0, 1, 2, 3].map(r => (
+                <g key={r}>
+                  <circle cx={x} cy={51 + r * 7} r="2.2" fill="#4a4470" />
+                  <circle cx={x} cy={96 + r * 7} r="2.2" fill="#4a4470" />
+                </g>
+              ))}
+            </g>
+          );
+        })}
+        {/* Resistor bridging across the centre trench */}
+        <line x1="161" y1="65" x2="161" y2="103" stroke="#8c87a3" stroke-width="3" />
+        <rect x="155" y="72" width="12" height="24" rx="4" fill="#f3d6a2" stroke="#c79f5e" stroke-width="1.5" />
+        <line x1="156" y1="78" x2="166" y2="78" stroke="#8a4b2a" stroke-width="2.5" />
+        <line x1="156" y1="84" x2="166" y2="84" stroke="#1d1a26" stroke-width="2.5" />
+        <line x1="156" y1="90" x2="166" y2="90" stroke="#f58a1f" stroke-width="2.5" />
+        {/* Labels */}
+        <T x={100} y={64}>connected inside</T>
+        <T x={175} y={88}>centre trench</T>
+      </svg>
+    </figure>
+  ),
   usbc: () => (
     <figure class="schematic"><svg viewBox="0 0 340 170" role="img" aria-label="Simplified USB-C socket with CC1 and CC2 each going through their own 5.1 kilohm resistor to ground">
       <rect x="14" y="22" width="112" height="138" rx="26" fill="#e3e6ee" stroke={INK} stroke-width="3" /><rect x="34" y="42" width="72" height="86" rx="16" fill="#fff" stroke={INK} stroke-width="2" />
