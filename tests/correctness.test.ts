@@ -220,3 +220,27 @@ it("rejects a 1 kΩ pull-up in the schematic exercise", () => {
   expect(e.checks.every(k => k.test(c))).toBe(false);
 });
 
+
+it("counts the H-bridge's 16 switch settings as the lesson does", () => {
+  const { lesson } = lessons.find(l => l.lesson.id === "h-bridge")!;
+  const demo = lesson.read.flatMap(b => "demo" in b ? [b.demo] : [])[0];
+  const count = { drive: 0, brake: 0, coast: 0, short: 0 };
+  for (let setting = 0; setting < 16; setting++) {
+    const board = demo.make!({});
+    const switches = board.parts.filter(p => p.type === "switch");
+    expect(switches).toHaveLength(4);
+    switches.forEach((p, i) => { p.closed = !!(setting >> i & 1); });
+    const on = switches.filter(p => p.closed).map(p => p.id).join();
+    const s = solve(board);
+    if (s.short) count.short++;
+    else if (Math.abs(s.amps.get("M1") ?? 0) > 1e-3) count.drive++;
+    else if (on === "SW1,SW3" || on === "SW2,SW4") count.brake++;
+    else count.coast++;
+  }
+  expect(count).toEqual({ drive: 2, brake: 2, coast: 5, short: 7 });
+  expect(lesson.build.after).toContain("two drive, two brake, five coast and seven short");
+});
+
+it("names earlier lessons by topic, not by number", () => {
+  expect(JSON.stringify(lessons.map(l => l.lesson))).not.toMatch(/\bLesson \d/);
+});

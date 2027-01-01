@@ -89,7 +89,7 @@ export const module2: Module = {
         ],
         hints: ["2.1 V is half of 4.2 V. What ratio of resistors gives a half?", "Two equal resistors. The total has to be at least 4.2 V ÷ 50 µA = 84 kΩ, so 47 kΩ each or more. Close the gap to ground with a wire."],
         solution: divider(4.2, "Battery 4.2 V", "GPIO1", 100000, 100000),
-        after: "This exact circuit goes onto your final board. Your code reads the voltage at GPIO1 and doubles it to find the real battery voltage — moving from 2.1 V when full down to 1.5 V when almost empty. On the real board, you'll also add a small capacitor next to R2 to steady the reading (coming up in the next module).",
+        after: "This exact circuit goes onto your final board. Set the pin's input range to cover 2.1 V, then double the calibrated reading to get the real battery voltage. The pin moves from 2.1 V when full down to 1.5 V when almost empty. On the real board, you'll also add a small capacitor next to R2 to steady the reading (coming up in the next module).",
       },
       debug: {
         title: "Low reading", goal: "A sensor gives 5 V when it detects something. The divider should bring that down to **3.0–3.3 V**, which is safe for the ESP32 and still clearly “on”, but the voltmeter at GPIO1 shows only 1.8 V. The right two resistors were used. What's wrong?",
@@ -121,11 +121,11 @@ export const module2: Module = {
             return [{ label: "Expected", value: 3.3 * t, max: 3.3, show: fmt.volts(3.3 * t), tone: "blue" }, { label: "Actual", value: out, max: 3.3, show: fmt.volts(out), tone: "coral" }];
           },
         } },
-        { p: "Watch what happens when you hang a load on the wiper: the voltage **sags**! Think of standing on the middle of a thin wooden board — your weight bends it down." },
+        { p: "Watch what happens when you hang a load on the wiper: the voltage **sags**. Think of standing on the middle of a thin wooden board — your weight bends it down." },
         { p: "In the circuit, the load sits **in parallel** with the bottom half of the divider. Adding a second path to ground lowers the bottom resistance, so the bottom step shrinks and the output voltage drops." },
         { p: "Here is a quick rule of thumb: make sure whatever you connect has at least **10 times** the resistance of the divider's lower resistor. Then it only takes a tiny sip of current, and the drop stays under 10%." },
         { p: "An ESP32 input pin hardly takes any steady current at all, so it barely bends the board. Reading a voltage does take tiny quick sips of charge, so give high-resistance dividers a short moment to settle." },
-        { warn: "This is why dividers are for **signals**, never for **power**. Trying to power a chip from a divider is like trying to run a shower off a pinhole leak — the moment the chip asks for more current, the voltage drops flat. To give steady power at 3.3 V, use a regulator." },
+        { warn: "This is why dividers are for **signals**, never for **power**. The moment a chip asks for more current, the divider's voltage drops. To give steady power at 3.3 V, use a regulator." },
       ],
       predict: [
         { ask: "Two 10 kΩ resistors divide 3.3 V to 1.65 V. You connect a 10 kΩ load to the output. What's the output now?",
@@ -188,7 +188,7 @@ export const module2: Module = {
         { p: "Yes, that means a pressed button reads **LOW**. It feels backwards at first, but almost every real board does it this way, and your code simply checks for LOW." },
         { h: "Why not use a plain wire instead of a resistor?" },
         { p: "If you held the door open with a solid wire to 3.3 V instead of a springy resistor, pressing the button would join 3.3 V straight to ground and make a short circuit. A 10 kΩ resistor limits a button press to a tiny trickle: 3.3 V ÷ 10 kΩ = 0.33 mA." },
-        { p: "Good news for simple buttons: the ESP32 already has ~45 kΩ pull-up resistors built inside the chip, which you turn on in code using `INPUT_PULLUP`. Still, important lines like the reset pin (which restarts the chip) and the motion sensor's wires need real resistors on the board." },
+        { p: "The ESP32 already has ~45 kΩ pull-up resistors built inside the chip, which you turn on in code using `INPUT_PULLUP`. Still, important lines like the reset pin (which restarts the chip) and the motion sensor's wires need real resistors on the board." },
       ],
       predict: [
         { ask: "There's a 10 kΩ pull-up and a button to ground. Nobody is pressing. What does the pin read?",
@@ -231,7 +231,7 @@ export const module2: Module = {
         { p: "Symbols can look a bit different depending on where a drawing comes from. Many European drawings show a resistor as a plain box instead of a zigzag, while we use the zigzag here to match your book." },
         { p: "Hit the **Symbols** button on any board in this app to switch between pictures and schematic symbols. Try leaving it on for a few lessons — soon your brain will read symbols without thinking." },
         { h: "Four tricks that keep schematics tidy" },
-        { p: "**1. Power and ground symbols.** Every ground triangle on the page connects to the exact same 0 V floor, even at opposite corners. Same for every arrow marked **3V3** (engineers write `3V3` instead of `3.3 V` so a tiny dot never gets lost in print). That saves you from drawing a messy web of long wires." },
+        { p: "**1. Power and ground symbols.** Every ground symbol on the page connects to the exact same 0 V floor, even at opposite corners. Same for every arrow marked **3V3** (engineers write `3V3` instead of `3.3 V` so a tiny dot never gets lost in print). That saves you from drawing a messy web of long wires." },
         { p: "**2. Labels.** Two wires given the same name act like matching portals — they are joined together even with no line between them. The yellow flags below are labels going straight to the ESP32's pins." },
         { p: "**3. Dots.** Crossing wires **with a dot** are joined like a four-way road crossing. Crossing wires **without a dot** just pass over each other like a bridge — they do not touch." },
         { p: "**4. Names.** Every part gets a letter and a number: `R` for resistors, `SW` for switches and buttons, `BT` for batteries, `C` for capacitors, and `U` for chips. Those exact names get printed onto your finished board so you know what goes where." },
@@ -263,7 +263,7 @@ export const module2: Module = {
         hints: ["Start with the two long lines: 3.3 V along the top and ground along the bottom. Every 3V3 and ground symbol in the drawing lands on one of those.",
           "Second column, going down: R1, GPIO1, R2, then a wire to ground. Last column: R3, GPIO4, the button, then a wire to ground."],
         solution: both(),
-        after: "You just turned a schematic into a working circuit! Later you'll draw your own schematics in **KiCad** — a free app for designing circuit boards — and turn them into real boards.",
+        after: "You just turned a schematic into a working circuit. Later you'll draw your own schematics in **KiCad** — a free app for designing circuit boards — and turn them into real boards.",
       },
       debug: {
         title: "Two pins, one fault", goal: "This was built from the same drawing, but GPIO1 reads 2.2 V and jumps when you press the button. Compare it with the drawing and fix it.",
