@@ -104,25 +104,31 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .lesson { --tone: var(--yellow); }
 .lesson.sky { --tone: var(--sky); } .lesson.coral { --tone: #ffc2b8; } .lesson.mint { --tone: #b3ecd2; } .lesson.lilac { --tone: #d9cdff; } .lesson.peach { --tone: #ffd3a3; } .lesson.aqua { --tone: #b2ecf0; } .lesson.rose { --tone: #ffcadb; }
 .lesson main { padding-top: 22px; }
-.bar { position: sticky; top: 0; z-index: 5; background: var(--tone); box-shadow: 0 2px rgb(43 38 80 / 12%); }
-.bar .wrap, .bar nav { display: flex; align-items: center; gap: 2px; }
-.bar .wrap { justify-content: space-between; padding: 6px 6px 8px; }
-.bar nav { flex: 1; max-width: 640px; }
-.bar button { flex: 1; flex-direction: column; padding: 3px 0; gap: 2px; background: transparent; border-color: transparent; font-size: clamp(12px, 2.9vw, 14px); font-weight: 900; }
+.bar { position: sticky; top: 0; z-index: 5; background: white; box-shadow: 0 2px rgb(43 38 80 / 10%); }
+.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; }
+.bar button { flex-direction: column; padding: 2px 0; gap: 2px; background: transparent; border-color: transparent; font-size: clamp(12px, 2.9vw, 14px); }
+.bar .wrap > button { flex: 0 0 max(56px, 14%); }
+.bar .wrap > button:hover { background: #f1effa; }
+.bar .icon { width: 23px; height: 23px; stroke-width: 2.3; }
+.bar nav { display: flex; flex: 1; max-width: 640px; padding: 3px 4px 5px; background: var(--tone); border-radius: 17px; }
+.bar nav button { flex: 1; font-weight: 900; }
 .bar .tool-art { width: 26px; height: 26px; }
-.bar .wrap > button { flex: 0 0 max(58px, 14%); }
-.bar button:hover { background: rgb(255 255 255 / 40%); }
-.bar button[aria-current] { background: white; border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+.bar nav button:hover { background: rgb(255 255 255 / 40%); }
+.bar nav button[aria-current] { background: white; border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+@media (max-width: 419px) {
+  .bar nav button { flex-basis: auto; min-width: 44px; border-radius: 10px; }
+}
 @media (max-width: 379px) {
-  .bar .wrap, .bar nav { gap: 0; }
-  .bar .wrap { padding-inline: 3px; }
+  .bar .wrap { gap: 1px; padding-inline: 0; }
 }
 @media (max-width: 359px) {
   .bar .wrap > button { flex-basis: 44px; }
   .bar .wrap > button span { display: none; }
+  .bar nav { padding-inline: 3px; }
+  .bar nav button { letter-spacing: -.025em; }
 }
 @media (min-width: 860px) {
-  .bar .wrap { padding: 8px 18px; }
+  .bar .wrap { padding: 5px 18px; }
   .bar button { flex-direction: row; font-size: 15px; gap: 6px; }
   .bar .tool-art { width: 31px; height: 31px; }
 }

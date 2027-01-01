@@ -1,4 +1,5 @@
-import { ToolArt, glossaryArt, mapArt } from "./NavArt";
+import { ToolArt } from "./NavArt";
+import { Icon } from "./bits";
 
 const steps = [
   {
@@ -59,7 +60,7 @@ export function LessonNav({ step, onStep, onBack, onGlossary }: Props) {
     <header class="bar">
       <div class="wrap">
         <button type="button" aria-label="All lessons" title="All lessons" onClick={onBack}>
-          <ToolArt art={mapArt} /><span>Lessons</span>
+          <Icon d="M20 12H4m7-7-7 7 7 7" /><span>Lessons</span>
         </button>
         <nav aria-label="Lesson steps">
           {steps.map(({ label, art }, i) => (
@@ -69,7 +70,7 @@ export function LessonNav({ step, onStep, onBack, onGlossary }: Props) {
           ))}
         </nav>
         <button type="button" class="bar-gloss" aria-label="Open glossary and formulas" aria-haspopup="dialog" title="Glossary" onClick={onGlossary}>
-          <ToolArt art={glossaryArt} /><span>Glossary</span>
+          <Icon d="M20 17H7a2.5 2.5 0 0 0 0 5h13V3H7a2.5 2.5 0 0 0-2.5 2.5v14M10 3v9l2.5-2 2.5 2V3" /><span>Glossary</span>
         </button>
       </div>
     </header>
