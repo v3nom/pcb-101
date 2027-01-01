@@ -7,8 +7,8 @@ import { Figure } from "./figures";
 import { DemoView } from "./DemoView";
 import { ExerciseView } from "./ExerciseView";
 import { GlossaryView } from "./GlossaryView";
-
-const STEPS = ["Read", "Predict", "Build", "Debug", "Recap"];
+import { LessonNav } from "./LessonNav";
+import { ModuleArt } from "./ModuleArt";
 
 function Reading({ blocks, symbols }: { blocks: Block[]; symbols: boolean }) {
   return <>{blocks.map((b, i) => "p" in b ? <p key={i}><Rich t={b.p} /></p>
@@ -59,13 +59,19 @@ export function LessonView({ lesson, tone, go }: { lesson: Lesson; tone: string;
 
   return (
     <div class={`lesson ${tone}`}>
-      <header class="bar">
-        <button type="button" class="square" aria-label="All lessons" onClick={() => go(null)}><Icon d={ICONS.back} /></button>
-        <nav aria-label="Lesson steps"><ol>{STEPS.map((s, i) => <li key={s}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => open(i)}>{s}</button></li>)}</ol></nav>
-        <button type="button" class="bar-gloss" onClick={() => setShowGloss(true)} aria-label="Open glossary and formulas" title="Glossary"><span class="long">Glossary</span><span class="short">Aa</span></button>
-      </header>
+      <LessonNav step={step} onStep={open} onBack={() => go(null)} onGlossary={() => setShowGloss(true)} />
       <div ref={top} tabIndex={-1} class="top" />
-      {step === 0 && <div class="field"><div class="wrap"><h1>{lesson.title}</h1><p>{lesson.board}</p></div></div>}
+      {step === 0 && (
+        <div class="field"><div class="wrap">
+          <div class="lesson-meta">
+            <span>Lesson {at + 1} of {lessons.length}</span>
+            <Icon d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2" />{lesson.minutes} min
+          </div>
+          <ModuleArt id={lessons[at].module.id} />
+          <h1>{tie(lesson.title)}</h1>
+          <p>{tie(lesson.board)}</p>
+        </div></div>
+      )}
       <main class={`wrap step-${step}`}>
         {step === 0 && <Reading blocks={lesson.read} symbols={saved.symbols} />}
         {step === 1 && <><h1>What do you think?</h1>{lesson.predict.map((q, i) => <Ask key={i} q={q} id={`${lesson.id}:${i}`} symbols={saved.symbols} />)}</>}

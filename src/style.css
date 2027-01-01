@@ -101,19 +101,40 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .credit { font-size: 15px; color: var(--soft); padding-bottom: 40px; }
 
 /* Lesson frame */
-.bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--tone); }
 .lesson { --tone: var(--yellow); }
 .lesson.sky { --tone: var(--sky); } .lesson.coral { --tone: #ffc2b8; } .lesson.mint { --tone: #b3ecd2; } .lesson.lilac { --tone: #d9cdff; } .lesson.peach { --tone: #ffd3a3; } .lesson.aqua { --tone: #b2ecf0; } .lesson.rose { --tone: #ffcadb; }
 .lesson main { padding-top: 22px; }
-.bar button.square { background: transparent; border-color: transparent; }
-.bar nav { flex: 1; }
-.bar ol { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; max-width: 560px; }
-.bar li { flex: 1 1 auto; }
-.bar li button { width: 100%; padding: 4px 2px; font-size: 15px; background: transparent; border-color: transparent; border-radius: 12px; }
-.bar li button[aria-current] { background: #fff; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--tone); box-shadow: 0 2px rgb(43 38 80 / 12%); }
+.bar .wrap, .bar nav { display: flex; align-items: center; gap: 2px; }
+.bar .wrap { justify-content: space-between; padding: 6px 6px 8px; }
+.bar nav { flex: 1; max-width: 640px; }
+.bar button { flex: 1; flex-direction: column; padding: 3px 0; gap: 2px; background: transparent; border-color: transparent; font-size: clamp(12px, 2.9vw, 14px); font-weight: 900; }
+.bar .tool-art { width: 26px; height: 26px; }
+.bar .wrap > button { flex: 0 0 max(58px, 14%); }
+.bar button:hover { background: rgb(255 255 255 / 40%); }
+.bar button[aria-current] { background: white; border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+@media (max-width: 379px) {
+  .bar .wrap, .bar nav { gap: 0; }
+  .bar .wrap { padding-inline: 3px; }
+}
+@media (max-width: 359px) {
+  .bar .wrap > button { flex-basis: 44px; }
+  .bar .wrap > button span { display: none; }
+}
+@media (min-width: 860px) {
+  .bar .wrap { padding: 8px 18px; }
+  .bar button { flex-direction: row; font-size: 15px; gap: 6px; }
+  .bar .tool-art { width: 31px; height: 31px; }
+}
+@media (max-height: 520px) { .bar { position: static; } }
 .top { outline: none; }
-.field { background: var(--tone); padding: 18px 0 26px; }
-.field p { font-size: 18px; line-height: 1.45; margin: 10px 0 0; }
+.field { background: color-mix(in srgb, var(--tone) 24%, white); padding: 18px 0 20px; }
+.field .wrap { display: grid; grid-template-columns: 1fr clamp(42px, 12vw, 68px); gap: 5px 12px; align-items: center; max-width: 716px; }
+.field .module-art { grid-area: 1 / 2 / 3 / 3; }
+.field .lesson-meta { gap: 6px; font-weight: 700; }
+.field h1 { font-size: clamp(25px, 5.8vw, 38px); }
+.field p { grid-column: 1 / -1; font-size: 16px; line-height: 1.45; margin: 4px 0 0; }
+.step-0 > :first-child { margin-top: 0; }
 .lesson .next { padding-top: 20px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 .next button { width: 100%; max-width: 420px; display: flex; margin: 0 auto; }
 
@@ -242,14 +263,6 @@ textarea { width: 100%; font: 500 16px var(--mono); border: 2px solid var(--line
 .scope-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 .scope-acts { display: flex; gap: 6px; }
 .mini-btn { min-height: 30px; padding: 3px 10px; font-size: 13px; border-radius: 10px; }
-.bar-gloss { flex: none; min-height: 36px; padding: 4px 12px; font-size: 14px; border-radius: 12px; background: rgba(255, 255, 255, .75); border-color: transparent; }
-.bar-gloss .short { display: none; }
-@media (max-width: 480px) {
-  .bar { gap: 4px; padding-inline: 6px; }
-  .bar-gloss { width: 36px; padding: 4px 0; } .bar-gloss .long { display: none; } .bar-gloss .short { display: inline; }
-}
-.bar-gloss:hover { background: #fff; border-color: var(--ink); }
-
 /* Home quick-nav & Pocket Gadget progress */
 .quick-nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding-block: 18px 12px; }
 .quick-nav button { justify-content: flex-start; font-size: 15px; font-weight: 900; padding: 8px 12px; gap: 10px; box-shadow: 0 2px var(--line); }
